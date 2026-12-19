@@ -1,0 +1,11 @@
+.DS_Store
+Thumbs.db
+*.zip
+dist/
+node_modules/
+bin/
+obj/
+publish/
+.env
+# Test images made from local screenshots; rebuilt by a script, not kept in git.
+addon/GuessProbe/img/

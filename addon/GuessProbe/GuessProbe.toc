@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: GuessProbe (test build)
+## Notes: Throwaway checks for the picture-guessing addon idea: image files, screenshots, position, map clicks.
+## Author: lightosx
+## Version: 0.0.1
+## SavedVariables: GuessProbeDB
+
+Probe.lua

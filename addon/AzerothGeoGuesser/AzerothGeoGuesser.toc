@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: AzerothGeoGuesser
+## Notes: Take clean pictures of Azeroth with their exact location, for the picture guessing game.
+## Author: lightosx
+## Version: 0.1.0
+## SavedVariables: AzerothGeoGuesserDB
+
+AzerothGeoGuesser.lua
