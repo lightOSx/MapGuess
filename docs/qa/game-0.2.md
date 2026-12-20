@@ -16,7 +16,8 @@ Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folde
 - [ ] Clicking the continent and zone just zooms (no pin). A click on a continent map says to zoom into a zone.
 - [ ] On a zone map a click places a red pin; another click moves it; **Lock in guess** turns on.
 - [ ] Changing to another map hides the pin; coming back shows it.
-- [ ] Clicking the small picture shows it big.
+- [ ] The small picture sits beside the map, not on it (left or right, wherever there's room); clicking it shows it big.
+- [ ] With the map maximized (no room beside it): no small picture, a **See the picture** button next to Lock in instead.
 - [ ] Closing the map before locking in brings the window back on the same picture (no points).
 
 ## Reveal and result
@@ -30,6 +31,7 @@ Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folde
 - [ ] **See result** (or closing the map): the window shows the picture with "+N points", "It was <zone>, <continent> (<subzone>)" and how far your pin was.
 - [ ] Right zone within about 40 yards says "spot on" and scores 1,000.
 - [ ] Wrong zone says what you guessed; wrong continent scores 0.
+- [ ] The result shows both coordinates: your pin and the picture (e.g. "Your pin 51.2, 29.1 · The picture 51.5, 29.2 (Tanaris)"), also under the map after locking in.
 
 ## Round end
 - [ ] After picture 5, **See your total**: five lines, the total out of 5,000, your best, "New personal best!" the first time.

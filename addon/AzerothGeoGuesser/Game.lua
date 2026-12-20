@@ -26,7 +26,7 @@ local CONTINENT_TYPE = (Enum and Enum.UIMapType and Enum.UIMapType.Continent) or
 local PIC_W, PIC_H = 704, 396  -- pictures are 16:9
 local PAD = 24
 local BAND_H = 64
-local BAR_H = 112
+local BAR_H = 132
 local FRAME_W = PIC_W + PAD * 2
 local FRAME_H = BAND_H + 14 + PIC_H + 12 + BAR_H + 18
 
@@ -273,6 +273,9 @@ local function Build()
     ui.line3 = Theme.Text(bar, "help")
     ui.line3:SetPoint("TOPLEFT", ui.line2, "BOTTOMLEFT", 0, -6)
     ui.line3:SetWidth(PIC_W - 230)
+    ui.line4 = Theme.Text(bar, "help")
+    ui.line4:SetPoint("TOPLEFT", ui.line3, "BOTTOMLEFT", 0, -4)
+    ui.line4:SetWidth(PIC_W - 230)
     ui.action = Button(bar, "", 190, function()
         if ui.onAction then
             ui.onAction()
@@ -305,6 +308,17 @@ local function ShowPicture(pic)
     ui.picture:SetTexture(pic.texture)
     ui.picture:Show()
     ui.pictureHit:Show()
+end
+
+-- Map coordinates the way players and TomTom write them: x, y out of 100 on the zone map.
+local function CoordsLine(r)
+    local g, p = r.guess, r.pic
+    if g.map == p.map then
+        return string.format("Your pin %.1f, %.1f  ·  The picture %.1f, %.1f (%s)", g.x * 100, g.y * 100, p.x * 100, p.y * 100, p.zone)
+    end
+    local info = MapInfo(g.map)
+    return string.format("Your pin %.1f, %.1f in %s  ·  The picture %.1f, %.1f in %s",
+        g.x * 100, g.y * 100, info and info.name or "another zone", p.x * 100, p.y * 100, p.zone)
 end
 
 local function ResultLines(r)
@@ -342,6 +356,7 @@ function Refresh()
     local g = Data()
     local count = #ns.pictures
     ui.line3:SetText("")
+    ui.line4:SetText("")
     if count == 0 then
         Cover("No pictures installed", "AzerothGeoGuesser found no picture packs. Reinstall the addon from CurseForge.")
         ui.line1:SetText("")
@@ -377,6 +392,7 @@ function Refresh()
         ui.line1:SetText(a)
         ui.line2:SetText(b)
         ui.line3:SetText(c)
+        ui.line4:SetText(CoordsLine(r))
         if state.index < #state.round then
             SetAction("Next picture", function()
                 state.index = state.index + 1
@@ -466,6 +482,37 @@ end
 
 local hooked, downMap, guess = false, nil, nil
 local pins, line, layer, lockButton, zoomButton, thumb, hint = {}, nil, nil, nil, nil, nil, nil
+local picButton
+
+-- Puts the small picture beside the map, on whichever side has more room, as large as fits
+-- (up to 320 wide). Without room on either side, the "See the picture" button shows instead.
+local THUMB_MAX, THUMB_MIN, THUMB_GAP = 320, 160, 12
+local function PlaceThumb()
+    if not (thumb and WorldMapFrame:GetLeft()) then
+        return
+    end
+    -- The map can have its own scale; measure everything in UIParent units.
+    local s = WorldMapFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local mapLeft, mapRight, mapTop = WorldMapFrame:GetLeft() * s, WorldMapFrame:GetRight() * s, WorldMapFrame:GetTop() * s
+    local roomLeft = mapLeft - THUMB_GAP * 2
+    local roomRight = UIParent:GetWidth() - mapRight - THUMB_GAP * 2
+    local room = math.max(roomLeft, roomRight)
+    thumb:ClearAllPoints()
+    if room < THUMB_MIN then
+        thumb:Hide()
+        picButton:Show()
+        return
+    end
+    local w = math.min(THUMB_MAX, room)
+    thumb:SetSize(w, w * 9 / 16)
+    if roomLeft >= roomRight then
+        thumb:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", mapLeft - THUMB_GAP, mapTop)
+    else
+        thumb:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", mapRight + THUMB_GAP, mapTop)
+    end
+    picButton:Hide()
+    thumb:Show()
+end
 local revealMap   -- after locking in: the map that shows your pin and the true spot together
 
 local function Child()
@@ -619,6 +666,7 @@ local function EndMapMode()
     if lockButton then
         lockButton:Hide()
         zoomButton:Hide()
+        picButton:Hide()
         thumb:Hide()
         hint:Hide()
     end
@@ -646,7 +694,8 @@ local function LockIn()
     lockButton:SetText("See result")
     lockButton:SetEnabled(true)
     local away = r.yards and string.format(", %s yards away", Commas(r.yards)) or ", on another continent"
-    hint:SetText(string.format("|cff66ff66Green|r is where it was taken: %s. |cffff4444Red|r is your guess%s.", pic.zone, away))
+    hint:SetText(string.format("|cff66ff66Green|r is where it was taken: %s. |cffff4444Red|r is your guess%s.\n%s",
+        pic.zone, away, CoordsLine(r)))
     revealMap = ChooseRevealMap(pic, guess)
     pcall(WorldMapFrame.SetMapID, WorldMapFrame, revealMap)
     DrawPins()
@@ -731,11 +780,12 @@ local function HookMap()
     zoomButton:SetScript("OnClick", ToggleZoom)
     zoomButton:Hide()
 
-    -- The picture you're guessing, small in the corner of the map. Click it to see it big.
-    thumb = CreateFrame("Button", nil, WorldMapFrame)
-    thumb:SetSize(256, 144)
-    thumb:SetPoint("BOTTOMLEFT", WorldMapFrame.ScrollContainer, "BOTTOMLEFT", 12, 12)
+    -- The picture you're guessing, small beside the map (never on it: it covered zones and clicks).
+    -- Click it to see it big. With no room beside the map (e.g. a maximized map), a button instead.
+    thumb = CreateFrame("Button", nil, UIParent)
     thumb:SetFrameStrata("FULLSCREEN_DIALOG")
+    thumb:SetClampedToScreen(true)
+    thumb:Hide()
     local edge = thumb:CreateTexture(nil, "BACKGROUND")
     edge:SetPoint("TOPLEFT", -2, 2)
     edge:SetPoint("BOTTOMRIGHT", 2, -2)
@@ -743,9 +793,25 @@ local function HookMap()
     edge:SetColorTexture(c[1], c[2], c[3], 1)
     thumb.tex = thumb:CreateTexture(nil, "ARTWORK")
     thumb.tex:SetAllPoints()
-    thumb:SetScript("OnClick", function()
+    local function Enlarge()
         if Current() then
             ShowBig(Current())
+        end
+    end
+    thumb:SetScript("OnClick", Enlarge)
+
+    picButton = CreateFrame("Button", nil, WorldMapFrame, "UIPanelButtonTemplate")
+    picButton:SetSize(170, 32)
+    picButton:SetPoint("RIGHT", lockButton, "LEFT", -10, 0)
+    picButton:SetFrameStrata("FULLSCREEN_DIALOG")
+    picButton:SetText("See the picture")
+    picButton:SetScript("OnClick", Enlarge)
+    picButton:Hide()
+
+    -- The map can be resized or maximized while guessing: find room again.
+    WorldMapFrame:HookScript("OnSizeChanged", function()
+        if state.phase == "guessing" or state.phase == "reveal" then
+            PlaceThumb()
         end
     end)
 
@@ -774,13 +840,18 @@ function OpenGuessMap()
     lockButton:Show()
     zoomButton:Hide()
     thumb.tex:SetTexture(Current().texture)
-    thumb:Show()
     hint:SetText("Zoom into the zone you think it is, then click the spot.")
     hint:Show()
     if not WorldMapFrame:IsShown() then
         ShowUIPanel(WorldMapFrame)
     end
     pcall(WorldMapFrame.SetMapID, WorldMapFrame, WORLD_MAP)
+    PlaceThumb()
+    C_Timer.After(0.1, function()   -- again once the map has settled into place
+        if state.phase == "guessing" then
+            PlaceThumb()
+        end
+    end)
     DrawPins()
 end
 
