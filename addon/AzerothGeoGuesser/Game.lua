@@ -452,7 +452,7 @@ local big
 function ShowBig(pic)
     if not big then
         big = CreateFrame("Button", "AzerothGeoGuesserBig", UIParent)
-        big:SetFrameStrata("FULLSCREEN_DIALOG")
+        big:SetFrameStrata("TOOLTIP")   -- above everything, including the map's buttons and the small picture
         big:SetAllPoints(UIParent)
         local shade = big:CreateTexture(nil, "BACKGROUND")
         shade:SetAllPoints()
