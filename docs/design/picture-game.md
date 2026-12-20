@@ -52,7 +52,7 @@ Working name only. Third addon, separate from Herald and ctaEnrichment. Owner's 
 
 ## Open questions for the owner
 
-1. ~~Name~~ Decided: **AzerothGeoGuesser**, `/agg`.
+1. ~~Name~~ Decided: **Map Guess**, `/mg` (renamed from AzerothGeoGuesser before the first release: too close to the GeoGuessr trademark).
 2. ~~Scoring~~ Decided: continent points, zone points, closeness multiplier within the zone (see Guess).
 3. Credit creators by character name by default, or only when they opt in?
 4. Who makes the first few hundred pictures: the owner, a small group, or open submissions from the start?

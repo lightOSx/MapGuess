@@ -1,4 +1,4 @@
-namespace AzerothGeoGuesserCollector;
+namespace MapGuessCollector;
 
 internal static class Program
 {
@@ -6,7 +6,7 @@ internal static class Program
     private static void Main(string[] args)
     {
         // One copy at a time: two would race over the same library.
-        using var single = new Mutex(true, @"Local\AzerothGeoGuesserCollector", out var first);
+        using var single = new Mutex(true, @"Local\MapGuessCollector", out var first);
         if (!first) return;
 
         ApplicationConfiguration.Initialize();

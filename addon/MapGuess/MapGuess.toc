@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Map Guess
+## Notes: Where in Azeroth was this taken? A picture guessing game: see a spot, pin it on the world map, score by how close you are. /mg
+## Author: lightosx
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
+## SavedVariables: MapGuessDB
+## X-Release-Leave-Out: Bindings.xml
+
+Theme.lua
+MapGuess.lua
+Game.lua
+Pictures\Pack1.lua

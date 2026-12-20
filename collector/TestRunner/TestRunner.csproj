@@ -10,7 +10,7 @@
   <ItemGroup>
     <PackageReference Include="MSTest.TestFramework" Version="4.0.2" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
-    <ProjectReference Include="..\AzerothGeoGuesserCollector\AzerothGeoGuesserCollector.csproj" />
-    <Compile Include="..\AzerothGeoGuesserCollector.Tests\*Tests.cs" />
+    <ProjectReference Include="..\MapGuessCollector\MapGuessCollector.csproj" />
+    <Compile Include="..\MapGuessCollector.Tests\*Tests.cs" />
   </ItemGroup>
 </Project>

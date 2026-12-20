@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\AzerothGeoGuesserCollector\AzerothGeoGuesserCollector.csproj" />
+    <ProjectReference Include="..\MapGuessCollector\MapGuessCollector.csproj" />
   </ItemGroup>
 
 </Project>

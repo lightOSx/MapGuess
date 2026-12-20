@@ -2,16 +2,16 @@ using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using Microsoft.Win32;
 
-namespace AzerothGeoGuesserCollector;
+namespace MapGuessCollector;
 
 /// <summary>
-/// Lives in the notification area. When the game saves AzerothGeoGuesser.lua (after /reload or
+/// Lives in the notification area. When the game saves MapGuess.lua (after /reload or
 /// logout), it files every new picture in the library. Owner's tool; standalone from Herald.
 /// </summary>
 public sealed class TrayApp : ApplicationContext
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RunValue = "AzerothGeoGuesserCollector";
+    private const string RunValue = "MapGuessCollector";
     private static readonly TimeSpan Debounce = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RetryEvery = TimeSpan.FromMinutes(10);
 
@@ -37,7 +37,7 @@ public sealed class TrayApp : ApplicationContext
         };
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("AzerothGeoGuesser collector") { Enabled = false, Font = new Font(menu.Font, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripMenuItem("Map Guess collector") { Enabled = false, Font = new Font(menu.Font, FontStyle.Bold) });
         menu.Items.Add(_status);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Collect now", null, (_, _) => _ = CollectAsync());
@@ -52,7 +52,7 @@ public sealed class TrayApp : ApplicationContext
         _icon = new NotifyIcon
         {
             Icon = MakeIcon(),
-            Text = "AzerothGeoGuesser collector",
+            Text = "Map Guess collector",
             ContextMenuStrip = menu,
             Visible = true,
         };
@@ -93,7 +93,7 @@ public sealed class TrayApp : ApplicationContext
         foreach (var folder in WowFiles.SavedVariablesFolders(_settings.WowFolder))
         {
             _watchedFolders++;
-            var watcher = new FileSystemWatcher(folder, GeoGuesserFiles.FileName)
+            var watcher = new FileSystemWatcher(folder, MapGuessFiles.FileName)
             {
                 NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
                 EnableRaisingEvents = true,
@@ -120,10 +120,10 @@ public sealed class TrayApp : ApplicationContext
         // A new account folder appears the first time someone plays on it.
         if (WowFiles.SavedVariablesFolders(_settings.WowFolder).Count() != _watchedFolders) StartWatching();
 
-        var files = GeoGuesserFiles.FindFiles(_settings.WowFolder).ToList();
+        var files = MapGuessFiles.FindFiles(_settings.WowFolder).ToList();
         if (files.Count == 0)
         {
-            SetStatus("Waiting for the first picture (/agg snap, then /reload)");
+            SetStatus("Waiting for the first picture (/mg snap, then /reload)");
             return;
         }
 
@@ -134,14 +134,14 @@ public sealed class TrayApp : ApplicationContext
             var root = _settings.LibraryRoot;
             var result = await Task.Run(() =>
             {
-                var shots = files.SelectMany(f => GeoGuesserFiles.ReadShots(WowFiles.ReadShared(f))).ToList();
+                var shots = MapGuessFiles.Latest(files.SelectMany(f => MapGuessFiles.ReadShots(WowFiles.ReadShared(f))));
                 return new PictureLibrary(root).Collect(shots, Path.Combine(wow, "Screenshots"));
             });
             if (result.Added > 0 || result.Removed > 0 || result.Waiting > 0) Log.Write(result.Message);
             SetStatus(result.Message);
             if (result.Added > 0)
             {
-                _icon.ShowBalloonTip(5000, "AzerothGeoGuesser",
+                _icon.ShowBalloonTip(5000, "Map Guess",
                     result.Added == 1 ? "1 new picture added to your library." : $"{result.Added} new pictures added to your library.",
                     ToolTipIcon.Info);
             }
@@ -160,7 +160,7 @@ public sealed class TrayApp : ApplicationContext
     private void SetStatus(string text)
     {
         _status.Text = text;
-        var tip = "AzerothGeoGuesser: " + text;
+        var tip = "Map Guess: " + text;
         _icon.Text = tip.Length > 127 ? tip[..127] : tip;
     }
 
@@ -176,7 +176,7 @@ public sealed class TrayApp : ApplicationContext
         if (folder == null)
         {
             MessageBox.Show("That doesn't look like a World of Warcraft folder: no _forever_\\WTF inside.",
-                "AzerothGeoGuesser collector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                "Map Guess collector", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         _settings.WowFolder = folder;

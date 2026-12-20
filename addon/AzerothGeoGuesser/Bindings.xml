@@ -1,5 +1,0 @@
-<Bindings>
-    <Binding name="AGG_SNAP" header="AZEROTHGEOGUESSER" category="ADDONS">
-        AzerothGeoGuesser_Snap()
-    </Binding>
-</Bindings>

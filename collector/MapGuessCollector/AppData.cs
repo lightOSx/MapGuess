@@ -1,15 +1,15 @@
 using System.Text.Json;
 
-namespace AzerothGeoGuesserCollector;
+namespace MapGuessCollector;
 
-/// <summary>Where the collector keeps its own files: %AppData%\AzerothGeoGuesserCollector.</summary>
+/// <summary>Where the collector keeps its own files: %AppData%\MapGuessCollector.</summary>
 public static class AppFolders
 {
     public static string Root
     {
         get
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzerothGeoGuesserCollector");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MapGuessCollector");
             Directory.CreateDirectory(dir);
             return dir;
         }
@@ -48,7 +48,7 @@ public sealed class Settings
 {
     public string WowFolder { get; set; } = "";
 
-    /// <summary>Empty means Documents\AzerothGeoGuesser Library.</summary>
+    /// <summary>Empty means Documents\Map Guess Library.</summary>
     public string LibraryFolder { get; set; } = "";
 
     [System.Text.Json.Serialization.JsonIgnore]

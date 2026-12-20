@@ -1,4 +1,4 @@
-# AzerothGeoGuesser
+# Map Guess
 
 **Where in Azeroth was this taken?**
 
@@ -28,7 +28,7 @@ The first pack has 65 pictures from across Eastern Kingdoms and Kalimdor: Stormw
 
 ## How to play
 
-- Type **/agg** to open the game.
+- Type **/mg** to open the game.
 - Click a picture to see it full size.
 - **Make your guess** opens the world map. Pick a continent, then a zone, then click the spot and **Lock in guess**.
 

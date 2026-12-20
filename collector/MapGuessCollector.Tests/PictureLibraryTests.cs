@@ -1,16 +1,16 @@
 using System.Drawing;
 using System.Text.Json.Nodes;
-using AzerothGeoGuesserCollector;
+using MapGuessCollector;
 
-namespace AzerothGeoGuesserCollector.Tests;
+namespace MapGuessCollector.Tests;
 
 [TestClass]
 public sealed class PictureLibraryTests
 {
-    // In the shape AzerothGeoGuesser.lua writes (AzerothGeoGuesserDB.shots), with values from the GuessProbe run on 2026-12-18.
+    // In the shape MapGuess.lua writes (MapGuessDB.shots), with values from the GuessProbe run on 2026-12-18.
     private static string GeoFile(params string[] shots) => $$"""
 
-AzerothGeoGuesserDB = {
+MapGuessDB = {
 ["schema"] = 1,
 ["seq"] = {{shots.Length}},
 ["shots"] = {
@@ -59,7 +59,7 @@ AzerothGeoGuesserDB = {
     [TestInitialize]
     public void Setup()
     {
-        _dir = Path.Combine(Path.GetTempPath(), "agg-test-" + Guid.NewGuid().ToString("N"));
+        _dir = Path.Combine(Path.GetTempPath(), "mapguess-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Screens);
     }
 
@@ -78,7 +78,7 @@ AzerothGeoGuesserDB = {
         return path;
     }
 
-    private List<GeoShot> Shots(params string[] shots) => GeoGuesserFiles.ReadShots(GeoFile(shots));
+    private List<GeoShot> Shots(params string[] shots) => MapGuessFiles.ReadShots(GeoFile(shots));
 
     [TestMethod]
     public void IgnoresTheGamesOwnSavedData()
@@ -92,7 +92,7 @@ AzerothGeoGuesserDB = {
             ["best"] = 3120, ["played"] = 1,
             },
             """);
-        var shots = GeoGuesserFiles.ReadShots(file);
+        var shots = MapGuessFiles.ReadShots(file);
         Assert.HasCount(1, shots);
         Assert.AreEqual("AldricStormheart-1797642368-1", shots[0].Id);
     }
@@ -233,6 +233,23 @@ AzerothGeoGuesserDB = {
         Assert.IsTrue(Library.LoadCatalog()[0]!["removed"]!.GetValue<bool>());
 
         Assert.AreEqual(0, Library.Collect(Shots(Shot(1, "121826_200608", removed: true)), Screens).Removed);
+    }
+
+    [TestMethod]
+    public void ReadsTheSavedFileFromBeforeTheRename()
+    {
+        var text = GeoFile(Shot(1, "121826_200608")).Replace("MapGuessDB", "AzerothGeoGuesserDB");
+        Assert.HasCount(1, MapGuessFiles.ReadShots(text));
+    }
+
+    [TestMethod]
+    public void TheCurrentFileWinsOverTheOldOne()
+    {
+        var old = MapGuessFiles.ReadShots(GeoFile(Shot(1, "121826_200608")));
+        var current = MapGuessFiles.ReadShots(GeoFile(Shot(1, "121826_200608", removed: true)));
+        var shots = MapGuessFiles.Latest(old.Concat(current));
+        Assert.HasCount(1, shots);
+        Assert.IsTrue(shots[0].Removed);
     }
 
     [TestMethod]

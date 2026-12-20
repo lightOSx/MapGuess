@@ -1,10 +1,10 @@
-# AzerothGeoGuesser 0.2.0: the guessing game (QA)
+# Map Guess 0.2.0: the guessing game (QA)
 
-Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folder). Before each test session after changes: `cd tools/luacheck && node check.js ../../addon/*/*.lua ../../addon/AzerothGeoGuesser/Pictures/*.lua`.
+Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folder). Before each test session after changes: `cd tools/luacheck && node check.js ../../addon/*/*.lua ../../addon/MapGuess/Pictures/*.lua`.
 
 ## Menu
-- [ ] `/agg` opens the window on "How to play" with two buttons: **Hourly challenge** and **Free play**, the picture count, and how many minutes are left this hour.
-- [ ] `/agg` again (or Esc) closes it. `/agg help` still shows the picture-taking help; `/agg snap` still takes a picture.
+- [ ] `/mg` opens the window on "How to play" with two buttons: **Hourly challenge** and **Free play**, the picture count, and how many minutes are left this hour.
+- [ ] `/mg` again (or Esc) closes it. `/mg help` still shows the picture-taking help; `/mg snap` still takes a picture.
 - [ ] The window can be dragged and fits on the screen. **Menu** (top right) goes back to the menu from anywhere but the map.
 
 ## Hourly challenge
@@ -52,6 +52,6 @@ Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folde
 - [ ] The result shows both coordinates: your pin and the picture (e.g. "Your pin 51.2, 29.1 · The picture 51.5, 29.2 (Tanaris)"), also under the map after locking in.
 
 ## Odd moments
-- [ ] Combat while the window is open: it hides with a chat note; `/agg` after combat continues where you were.
+- [ ] Combat while the window is open: it hides with a chat note; `/mg` after combat continues where you were.
 - [ ] Normal world map use (M) outside the game: no pins, no buttons, no picture.
-- [ ] The picture collector still files new `/agg snap` pictures after you have played (the game's data sits in the same saved file).
+- [ ] The picture collector still files new `/mg snap` pictures after you have played (the game's data sits in the same saved file).

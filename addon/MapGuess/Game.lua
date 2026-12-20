@@ -1,4 +1,4 @@
--- AzerothGeoGuesser: the guessing game. /agg opens it.
+-- Map Guess: the guessing game. /mg opens it.
 --
 -- A round is 5 pictures, ones you haven't seen first. For each: look, click Make your guess, zoom
 -- the world map into a zone, click where you think it was taken, Lock in. The map then shows the
@@ -31,7 +31,7 @@ local FRAME_W = PIC_W + PAD * 2
 local FRAME_H = BAND_H + 14 + PIC_H + 12 + BAR_H + 18
 
 local function Say(msg)
-    print("|cff66ccffAzerothGeoGuesser|r: " .. msg)
+    print("|cff66ccffMap Guess|r: " .. msg)
 end
 
 local function Commas(n)
@@ -52,7 +52,7 @@ end
 -- Every installed pack calls this from its data file (see tools\build-pack.ps1).
 ns.pictures = {}
 local byId = {}
-function AzerothGeoGuesser_AddPack(pack)
+function MapGuess_AddPack(pack)
     if type(pack) ~= "table" or type(pack.pictures) ~= "table" or type(pack.path) ~= "string" then
         return
     end
@@ -68,11 +68,11 @@ end
 
 local pruned = false
 local function Data()
-    AzerothGeoGuesserDB = AzerothGeoGuesserDB or {}
-    local g = AzerothGeoGuesserDB.game
+    MapGuessDB = MapGuessDB or {}
+    local g = MapGuessDB.game
     if type(g) ~= "table" then
         g = {}
-        AzerothGeoGuesserDB.game = g
+        MapGuessDB.game = g
     end
     g.seen = g.seen or {}
     g.hourly = g.hourly or {}
@@ -390,7 +390,7 @@ local function Button(parent, text, width, onClick)
 end
 
 local function Build()
-    win = CreateFrame("Frame", "AzerothGeoGuesserFrame", UIParent, "BackdropTemplate")
+    win = CreateFrame("Frame", "MapGuessFrame", UIParent, "BackdropTemplate")
     win:SetSize(FRAME_W, FRAME_H)
     win:SetPoint("CENTER")
     win:SetFrameStrata("HIGH")
@@ -402,7 +402,7 @@ local function Build()
     win:SetScript("OnDragStop", win.StopMovingOrSizing)
     Theme.ApplyPanel(win)
     Theme.HeaderBand(win, BAND_H)
-    tinsert(UISpecialFrames, "AzerothGeoGuesserFrame")
+    tinsert(UISpecialFrames, "MapGuessFrame")
     -- Small screens: shrink the whole window to fit.
     local fit = (UIParent:GetHeight() - 40) / FRAME_H
     if fit < 1 then
@@ -411,7 +411,7 @@ local function Build()
 
     local title = Theme.Text(win, "title")
     title:SetPoint("TOPLEFT", 30, -20)
-    title:SetText("AzerothGeoGuesser")
+    title:SetText("Map Guess")
     local tagline = Theme.Text(win, "tagline")
     tagline:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 14, 6)
     tagline:SetText("Where in Azeroth was this taken?")
@@ -513,7 +513,7 @@ end
 -- Map coordinates the way players and TomTom write them: x, y out of 100 on the zone map.
 -- The round dot the pins are drawn with (white, coloured in the game), and the same dot in
 -- the pin's colour for the key beside the map.
-local DOT = "Interface\\AddOns\\AzerothGeoGuesser\\Media\\Dot"
+local DOT = "Interface\\AddOns\\MapGuess\\Media\\Dot"
 local function Swatch(r, g, b)
     return string.format("|T%s:13:13:0:0:64:64:0:64:0:64:%d:%d:%d|t", DOT, r * 255, g * 255, b * 255)
 end
@@ -627,7 +627,7 @@ function Refresh()
         l:SetText("")
     end
     if count == 0 then
-        Cover("No pictures installed", "AzerothGeoGuesser found no picture packs. Reinstall the addon from CurseForge.")
+        Cover("No pictures installed", "Map Guess found no picture packs. Reinstall the addon from CurseForge.")
         SetButtons(nil)
         return
     end
@@ -696,7 +696,7 @@ end
 local big
 function ShowBig(pic)
     if not big then
-        big = CreateFrame("Button", "AzerothGeoGuesserBig", UIParent)
+        big = CreateFrame("Button", "MapGuessBig", UIParent)
         big:SetFrameStrata("TOOLTIP")   -- above everything, including the map's buttons and the small picture
         big:SetAllPoints(UIParent)
         local shade = big:CreateTexture(nil, "BACKGROUND")
@@ -708,7 +708,7 @@ function ShowBig(pic)
         big.hint:SetPoint("BOTTOM", 0, 24)
         big.hint:SetText("Click anywhere or press Esc to close")
         big:SetScript("OnClick", big.Hide)
-        tinsert(UISpecialFrames, "AzerothGeoGuesserBig")
+        tinsert(UISpecialFrames, "MapGuessBig")
     end
     local w, h = UIParent:GetWidth() * 0.94, UIParent:GetHeight() * 0.88
     if w / h > 16 / 9 then
@@ -1204,7 +1204,7 @@ end
 
 ---------------------------------------------------------------------------
 
-function AzerothGeoGuesser_Toggle()
+function MapGuess_Toggle()
     if not win then
         Build()
     end
@@ -1223,13 +1223,13 @@ function AzerothGeoGuesser_Toggle()
     end
 end
 
--- The window steps aside in combat; /agg brings it back afterwards, mid-round.
+-- The window steps aside in combat; /mg brings it back afterwards, mid-round.
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:SetScript("OnEvent", function()
     if win and win:IsShown() then
         win:Hide()
-        Say("Combat! Type /agg to pick up where you left off.")
+        Say("Combat! Type /mg to pick up where you left off.")
     end
     if big then
         big:Hide()

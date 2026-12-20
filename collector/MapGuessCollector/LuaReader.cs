@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace AzerothGeoGuesserCollector;
+namespace MapGuessCollector;
 
 /// <summary>A Lua table: list items (1, 2, 3...) and named fields.</summary>
 public sealed class LuaTable
@@ -12,7 +12,7 @@ public sealed class LuaTable
 
 /// <summary>
 /// Reads the files the game writes for addons (SavedVariables): lines like
-/// <c>AzerothGeoGuesserDB = { ["shots"] = { { ["id"] = "...", }, }, }</c>.
+/// <c>MapGuessDB = { ["shots"] = { { ["id"] = "...", }, }, }</c>.
 /// Values become string, long, double, bool, null or <see cref="LuaTable"/>.
 /// </summary>
 public static class LuaReader

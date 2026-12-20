@@ -1,4 +1,4 @@
-﻿// Runs the AzerothGeoGuesserCollector.Tests files without the MSTest adapter, as one bundled program, because
+﻿// Runs the MapGuessCollector.Tests files without the MSTest adapter, as one bundled program, because
 // Windows Smart App Control can block the unsigned test DLL that `dotnet test` loads; this runner is published as one self-contained program instead (see the README).
 using System.Reflection;
 int pass = 0, fail = 0;

@@ -5,25 +5,33 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace AzerothGeoGuesserCollector;
+namespace MapGuessCollector;
 
-/// <summary>One picture record written by the AzerothGeoGuesser addon (AzerothGeoGuesserDB.shots).</summary>
+/// <summary>One picture record written by the Map Guess addon (MapGuessDB.shots).</summary>
 public sealed record GeoShot(string Id, string? Stamp, long T, bool Removed, Dictionary<string, object?> Data);
 
-/// <summary>Reads the AzerothGeoGuesser addon's saved data.</summary>
-public static class GeoGuesserFiles
+/// <summary>Reads the Map Guess addon's saved data.</summary>
+public static class MapGuessFiles
 {
-    public const string FileName = "AzerothGeoGuesser.lua";
+    public const string FileName = "MapGuess.lua";
+    /// <summary>The saved file from before the rename (AzerothGeoGuesser), still read for its pictures.</summary>
+    public const string OldFileName = "AzerothGeoGuesser.lua";
 
+    /// <summary>Per account folder: the old file first, then the current one, so a picture in both
+    /// is read last from the current file (see <see cref="Latest"/>).</summary>
     public static IEnumerable<string> FindFiles(string wowFolder) =>
         WowFiles.SavedVariablesFolders(wowFolder)
-            .Select(folder => Path.Combine(folder, FileName))
+            .SelectMany(folder => new[] { Path.Combine(folder, OldFileName), Path.Combine(folder, FileName) })
             .Where(File.Exists);
+
+    /// <summary>One record per picture: where a picture appears more than once, the last one read.</summary>
+    public static List<GeoShot> Latest(IEnumerable<GeoShot> shots) =>
+        shots.GroupBy(s => s.Id).Select(g => g.Last()).ToList();
 
     public static List<GeoShot> ReadShots(string text)
     {
         var vars = LuaReader.ReadAssignments(text);
-        if (!vars.TryGetValue("AzerothGeoGuesserDB", out var db) || db is not LuaTable root) return new();
+        if (!(vars.TryGetValue("MapGuessDB", out var db) || vars.TryGetValue("AzerothGeoGuesserDB", out db)) || db is not LuaTable root) return new();
         if (!root.Fields.TryGetValue("shots", out var list) || list is not LuaTable shots) return new();
 
         var result = new List<GeoShot>();
@@ -50,7 +58,7 @@ public sealed record CollectResult(int Added, int Waiting, int Removed, int Tota
 
 /// <summary>
 /// The owner's growing picture library: pictures\ (game size), originals\ (untouched screenshots),
-/// removed\ (taken out with /agg undo), and catalog.json (one record per picture, with its location).
+/// removed\ (taken out with /mg undo), and catalog.json (one record per picture, with its location).
 /// </summary>
 public sealed class PictureLibrary
 {
@@ -72,7 +80,7 @@ public sealed class PictureLibrary
     public PictureLibrary(string root) => Root = root;
 
     public static string DefaultRoot =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AzerothGeoGuesser Library");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Map Guess Library");
 
     public JsonArray LoadCatalog()
     {
@@ -200,7 +208,7 @@ public sealed class PictureLibrary
             }
             if (existing != null)
             {
-                // Taken out, then brought back in game with /agg keep: its files come back too.
+                // Taken out, then brought back in game with /mg keep: its files come back too.
                 if (existing["removed"]?.GetValue<bool>() == true)
                 {
                     MoveBackFromRemoved(existing);

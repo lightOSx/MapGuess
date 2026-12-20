@@ -1,4 +1,4 @@
-namespace AzerothGeoGuesserCollector;
+namespace MapGuessCollector;
 
 /// <summary>Finds World of Warcraft: Forever and reads the files the game writes for addons.</summary>
 public static class WowFiles

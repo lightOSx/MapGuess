@@ -7,9 +7,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <AssemblyName>AzerothGeoGuesserCollector</AssemblyName>
-    <RootNamespace>AzerothGeoGuesserCollector</RootNamespace>
-    <Product>AzerothGeoGuesser collector</Product>
+    <AssemblyName>MapGuessCollector</AssemblyName>
+    <RootNamespace>MapGuessCollector</RootNamespace>
+    <Product>Map Guess collector</Product>
     <Version>0.1.0</Version>
   </PropertyGroup>
 

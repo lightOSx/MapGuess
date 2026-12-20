@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="MAPGUESS_SNAP" header="MAPGUESS" category="ADDONS">
+        MapGuess_Snap()
+    </Binding>
+</Bindings>

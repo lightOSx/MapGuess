@@ -1,16 +1,16 @@
--- AzerothGeoGuesser: a picture guessing game (Game.lua), plus the tool that takes the pictures:
+-- Map Guess: a picture guessing game (Game.lua), plus the tool that takes the pictures:
 -- clean shots of Azeroth with exactly where each was taken (this file).
 --
---   /agg        open the game
---   /agg help   picture-taking status and help
---   /agg snap   take a picture (also a keybind: Key Bindings > AddOns > AzerothGeoGuesser)
---   /agg undo   drop the last picture from the library
---   /agg remove N  drop picture #N (numbers from /agg list)
---   /agg keep N    bring back picture #N after undo or remove
---   /agg list   the last few pictures
+--   /mg        open the game
+--   /mg help   picture-taking status and help
+--   /mg snap   take a picture (also a keybind: Key Bindings > AddOns > Map Guess)
+--   /mg undo   drop the last picture from the library
+--   /mg remove N  drop picture #N (numbers from /mg list)
+--   /mg keep N    bring back picture #N after undo or remove
+--   /mg list   the last few pictures
 --
 -- A shot: turn off names over heads, zoom to first person, hide the interface, take a JPG
--- screenshot, then put everything back. The location goes into AzerothGeoGuesserDB.shots; the companion
+-- screenshot, then put everything back. The location goes into MapGuessDB.shots; the companion
 -- app matches each record to its screenshot file after /reload or logout and files both in
 -- the picture library. (All of these steps were tested on Forever with GuessProbe, 2026-12-18.)
 local ADDON = ...
@@ -36,7 +36,7 @@ local NAME_CVARS = {
 local SHOT_CVARS = { screenshotFormat = "jpeg", screenshotQuality = "10" }
 
 local function Say(msg)
-    print("|cffe6b422AzerothGeoGuesser|r: " .. msg)
+    print("|cffe6b422Map Guess|r: " .. msg)
 end
 
 ---------------------------------------------------------------------------
@@ -57,7 +57,7 @@ local function SetCV(name, value)
     end
 end
 
--- Saved in AzerothGeoGuesserDB too, so a shot interrupted by a disconnect is undone at the next login.
+-- Saved in MapGuessDB too, so a shot interrupted by a disconnect is undone at the next login.
 local function SaveAndSet(changes)
     local saved = {}
     for name, value in pairs(changes) do
@@ -67,18 +67,18 @@ local function SaveAndSet(changes)
             SetCV(name, value)
         end
     end
-    AzerothGeoGuesserDB.restore = saved
+    MapGuessDB.restore = saved
 end
 
 local function RestoreSettings()
-    local saved = AzerothGeoGuesserDB and AzerothGeoGuesserDB.restore
+    local saved = MapGuessDB and MapGuessDB.restore
     if not saved then
         return
     end
     for name, old in pairs(saved) do
         SetCV(name, old)
     end
-    AzerothGeoGuesserDB.restore = nil
+    MapGuessDB.restore = nil
 end
 
 ---------------------------------------------------------------------------
@@ -115,7 +115,7 @@ local function AddonVersion()
     if not get then
         return nil
     end
-    local ok, v = pcall(get, "AzerothGeoGuesser", "Version")
+    local ok, v = pcall(get, "Map Guess", "Version")
     return ok and v or nil
 end
 
@@ -265,10 +265,10 @@ local function Finish(succeeded)
         local record = s.record
         record.t = time()
         record.stamp = date("%m%d%y_%H%M%S") -- WoW names the file WoWScrnShot_<stamp>.jpg
-        AzerothGeoGuesserDB.seq = (AzerothGeoGuesserDB.seq or 0) + 1
-        record.seq = AzerothGeoGuesserDB.seq
+        MapGuessDB.seq = (MapGuessDB.seq or 0) + 1
+        record.seq = MapGuessDB.seq
         record.id = string.format("%s-%d-%d", (record.char or "x"):gsub("%s", ""), record.t, record.seq)
-        table.insert(AzerothGeoGuesserDB.shots, record)
+        table.insert(MapGuessDB.shots, record)
         if PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LOG_OPEN then
             pcall(PlaySound, SOUNDKIT.IG_QUEST_LOG_OPEN)
         end
@@ -315,7 +315,7 @@ local function Snap()
     end)
 end
 
-function AzerothGeoGuesser_Snap()
+function MapGuess_Snap()
     if shot then
         return
     end
@@ -383,7 +383,7 @@ end
 
 local function Kept()
     local n = 0
-    for _, r in ipairs(AzerothGeoGuesserDB.shots) do
+    for _, r in ipairs(MapGuessDB.shots) do
         if not r.removed then
             n = n + 1
         end
@@ -392,8 +392,8 @@ local function Kept()
 end
 
 local function Undo()
-    for i = #AzerothGeoGuesserDB.shots, 1, -1 do
-        local r = AzerothGeoGuesserDB.shots[i]
+    for i = #MapGuessDB.shots, 1, -1 do
+        local r = MapGuessDB.shots[i]
         if not r.removed then
             r.removed = true
             Say(string.format("Picture #%d (%s) will be left out of the library.", r.seq, tostring(r.subzone or r.zone)))
@@ -404,7 +404,7 @@ local function Undo()
 end
 
 local function Remove(seq)
-    for _, r in ipairs(AzerothGeoGuesserDB.shots) do
+    for _, r in ipairs(MapGuessDB.shots) do
         if r.seq == seq then
             if r.removed then
                 Say(string.format("Picture #%d is already left out.", seq))
@@ -415,12 +415,12 @@ local function Remove(seq)
             return
         end
     end
-    Say(string.format("No picture #%d. /agg list shows the numbers.", seq))
+    Say(string.format("No picture #%d. /mg list shows the numbers.", seq))
 end
 
 -- Brings back a picture taken out with undo or remove (by mistake: the wrong number).
 local function Keep(seq)
-    for _, r in ipairs(AzerothGeoGuesserDB.shots) do
+    for _, r in ipairs(MapGuessDB.shots) do
         if r.seq == seq then
             if r.removed then
                 r.removed = nil
@@ -436,8 +436,8 @@ end
 
 local function List()
     local shown = 0
-    for i = #AzerothGeoGuesserDB.shots, 1, -1 do
-        local r = AzerothGeoGuesserDB.shots[i]
+    for i = #MapGuessDB.shots, 1, -1 do
+        local r = MapGuessDB.shots[i]
         if not r.removed then
             Say(string.format("#%d  %s, %s  (%s)", r.seq, tostring(r.subzone or "-"), tostring(r.zone), date("%b %d %H:%M", r.t)))
             shown = shown + 1
@@ -447,17 +447,19 @@ local function List()
         end
     end
     if shown == 0 then
-        Say("No pictures yet. Find a view and type /agg snap.")
+        Say("No pictures yet. Find a view and type /mg snap.")
     end
 end
 
-SLASH_AZEROTHGEOGUESSER1 = "/agg"
-SlashCmdList.AZEROTHGEOGUESSER = function(msg)
+SLASH_MAPGUESS1 = "/mg"
+SLASH_MAPGUESS2 = "/mapguess"
+SLASH_MAPGUESS3 = "/agg"   -- the name before Map Guess; kept so old habits still work
+SlashCmdList.MAPGUESS = function(msg)
     msg = strtrim(msg or ""):lower()
     if msg == "" or msg == "play" then
-        AzerothGeoGuesser_Toggle()
+        MapGuess_Toggle()
     elseif msg == "snap" or msg == "shot" then
-        AzerothGeoGuesser_Snap()
+        MapGuess_Snap()
     elseif msg == "undo" then
         Undo()
     elseif msg == "list" then
@@ -466,18 +468,18 @@ SlashCmdList.AZEROTHGEOGUESSER = function(msg)
         Remove(tonumber(msg:match("%d+")))
     elseif msg:match("^keep %d+$") then
         Keep(tonumber(msg:match("%d+")))
-    elseif #AzerothGeoGuesserDB.shots == 0 then
+    elseif #MapGuessDB.shots == 0 then
         -- Players who've never taken a picture only hear about the game; the picture-taking
         -- tools are for building the packs and stay out of their way.
-        Say("/agg opens the game: guess where each picture was taken. Hourly challenge or Free play.")
+        Say("/mg opens the game: guess where each picture was taken. Hourly challenge or Free play.")
     else
-        Say(string.format("/agg opens the game. Taking pictures: %d taken. /agg snap takes one (or set a key: Key Bindings > AddOns > AzerothGeoGuesser). "
-            .. "/agg undo drops the last one, /agg remove <number> any one, /agg keep <number> brings one back. /agg list shows recent ones.", Kept()))
+        Say(string.format("/mg opens the game. Taking pictures: %d taken. /mg snap takes one (or set a key: Key Bindings > AddOns > Map Guess). "
+            .. "/mg undo drops the last one, /mg remove <number> any one, /mg keep <number> brings one back. /mg list shows recent ones.", Kept()))
     end
 end
 
-BINDING_HEADER_AZEROTHGEOGUESSER = "AzerothGeoGuesser"
-BINDING_NAME_AGG_SNAP = "Take a picture"
+BINDING_HEADER_MAPGUESS = "Map Guess"
+BINDING_NAME_MAPGUESS_SNAP = "Take a picture"
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
@@ -487,9 +489,9 @@ events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_LOGOUT")
 events:SetScript("OnEvent", function(_, event, arg)
     if event == "ADDON_LOADED" and arg == ADDON then
-        AzerothGeoGuesserDB = AzerothGeoGuesserDB or {}
-        AzerothGeoGuesserDB.schema = 1
-        AzerothGeoGuesserDB.shots = AzerothGeoGuesserDB.shots or {}
+        MapGuessDB = MapGuessDB or {}
+        MapGuessDB.schema = 1
+        MapGuessDB.shots = MapGuessDB.shots or {}
         -- A shot cut off by a disconnect or crash: put the player's settings back.
         RestoreSettings()
     elseif event == "SCREENSHOT_SUCCEEDED" then
