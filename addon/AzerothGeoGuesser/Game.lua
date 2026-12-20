@@ -696,34 +696,63 @@ local hooked, downMap, guess = false, nil, nil
 local pins, line, layer, lockButton, zoomButton, thumb, hint = {}, nil, nil, nil, nil, nil, nil
 local picButton
 
--- Puts the small picture beside the map, on whichever side has more room, as large as fits
--- (up to 320 wide). Without room on either side, the "See the picture" button shows instead.
-local THUMB_MAX, THUMB_MIN, THUMB_GAP = 320, 160, 12
+-- Everything of ours sits off the map, so nothing covers a place you might click (owner's
+-- screenshot, 2026-12-20: the hint and button hid Stranglethorn). In order of preference:
+--   beside: a column next to the map (whichever side has more room): the small picture, the hint,
+--           then the buttons, all as wide as the picture (up to 320);
+--   under:  no room beside (a maximized map), but room below: hint and a row of buttons under it,
+--           with "See the picture" in place of the small picture;
+--   inside: no room anywhere: along the bottom of the map, as small as it can be.
+local THUMB_MAX, THUMB_MIN, THUMB_GAP, BTN_H = 320, 160, 12, 30
 local function PlaceThumb()
     if not (thumb and WorldMapFrame:GetLeft()) then
         return
     end
     -- The map can have its own scale; measure everything in UIParent units.
     local s = WorldMapFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    local mapLeft, mapRight, mapTop = WorldMapFrame:GetLeft() * s, WorldMapFrame:GetRight() * s, WorldMapFrame:GetTop() * s
+    local mapLeft, mapRight = WorldMapFrame:GetLeft() * s, WorldMapFrame:GetRight() * s
+    local mapTop, mapBottom = WorldMapFrame:GetTop() * s, WorldMapFrame:GetBottom() * s
     local roomLeft = mapLeft - THUMB_GAP * 2
     local roomRight = UIParent:GetWidth() - mapRight - THUMB_GAP * 2
     local room = math.max(roomLeft, roomRight)
-    thumb:ClearAllPoints()
-    if room < THUMB_MIN then
-        thumb:Hide()
-        picButton:Show()
-        return
+    local revealing = state.phase == "reveal"
+    for _, f in ipairs({ thumb, hint, lockButton, zoomButton, picButton }) do
+        f:ClearAllPoints()
     end
-    local w = math.min(THUMB_MAX, room)
-    thumb:SetSize(w, w * 9 / 16)
-    if roomLeft >= roomRight then
-        thumb:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", mapLeft - THUMB_GAP, mapTop)
+    if room >= THUMB_MIN then
+        local w = math.min(THUMB_MAX, room)
+        thumb:SetSize(w, w * 9 / 16)
+        if roomLeft >= roomRight then
+            thumb:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", mapLeft - THUMB_GAP, mapTop)
+        else
+            thumb:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", mapRight + THUMB_GAP, mapTop)
+        end
+        hint.width = w
+        hint:SetPoint("TOP", thumb, "BOTTOM", 0, -THUMB_GAP)
+        lockButton:SetSize(w, BTN_H)
+        lockButton:SetPoint("TOP", hint, "BOTTOM", 0, -THUMB_GAP)
+        zoomButton:SetSize(w, BTN_H)
+        zoomButton:SetPoint("TOP", lockButton, "BOTTOM", 0, -6)
+        picButton:Hide()
+        thumb:Show()
     else
-        thumb:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", mapRight + THUMB_GAP, mapTop)
+        thumb:Hide()
+        hint.width = nil
+        for _, b in ipairs({ lockButton, zoomButton, picButton }) do
+            b:SetSize(170, BTN_H)
+        end
+        if mapBottom >= 110 then
+            hint:SetPoint("TOP", UIParent, "BOTTOMLEFT", (mapLeft + mapRight) / 2, mapBottom - 6)
+            lockButton:SetPoint("TOP", hint, "BOTTOM", 0, -6)
+        else
+            lockButton:SetPoint("BOTTOM", WorldMapFrame.ScrollContainer, "BOTTOM", 0, 6)
+            hint:SetPoint("BOTTOM", lockButton, "TOP", 0, 6)
+        end
+        picButton:SetPoint("RIGHT", lockButton, "LEFT", -8, 0)
+        zoomButton:SetPoint("LEFT", lockButton, "RIGHT", 8, 0)
+        picButton:SetShown(not revealing)
     end
-    picButton:Hide()
-    thumb:Show()
+    hint:SetText(hint.text:GetText() or "")
 end
 local revealMap   -- after locking in: the map that shows your pin and the true spot together
 
@@ -951,6 +980,7 @@ local function LockIn()
         pic.zone, away, CoordsLine(r)))
     revealMap = ChooseRevealMap(pic, guess)
     pcall(WorldMapFrame.SetMapID, WorldMapFrame, revealMap)
+    PlaceThumb()
     DrawPins()
 end
 
@@ -1020,15 +1050,11 @@ local function HookMap()
         Refresh()
     end)
 
-    lockButton = CreateFrame("Button", nil, WorldMapFrame, "UIPanelButtonTemplate")
-    lockButton:SetSize(170, 32)
-    lockButton:SetPoint("BOTTOM", WorldMapFrame.ScrollContainer, "BOTTOM", 0, 14)
+    lockButton = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
     lockButton:SetFrameStrata("FULLSCREEN_DIALOG")
     lockButton:SetScript("OnClick", LockIn)
 
-    zoomButton = CreateFrame("Button", nil, WorldMapFrame, "UIPanelButtonTemplate")
-    zoomButton:SetSize(170, 32)
-    zoomButton:SetPoint("LEFT", lockButton, "RIGHT", 10, 0)
+    zoomButton = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
     zoomButton:SetFrameStrata("FULLSCREEN_DIALOG")
     zoomButton:SetScript("OnClick", ToggleZoom)
     zoomButton:Hide()
@@ -1053,9 +1079,7 @@ local function HookMap()
     end
     thumb:SetScript("OnClick", Enlarge)
 
-    picButton = CreateFrame("Button", nil, WorldMapFrame, "UIPanelButtonTemplate")
-    picButton:SetSize(170, 32)
-    picButton:SetPoint("RIGHT", lockButton, "LEFT", -10, 0)
+    picButton = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
     picButton:SetFrameStrata("FULLSCREEN_DIALOG")
     picButton:SetText("See the picture")
     picButton:SetScript("OnClick", Enlarge)
@@ -1068,11 +1092,10 @@ local function HookMap()
         end
     end)
 
-    -- The hint and coordinates, in a dark box above the buttons. As plain text on the map it was
-    -- drawn under the map itself and never seen.
-    hint = CreateFrame("Frame", nil, WorldMapFrame)
+    -- The hint and coordinates, in a dark box (as plain text on the map it was drawn under the map
+    -- and never seen). Beside the map it wraps to the picture's width.
+    hint = CreateFrame("Frame", nil, UIParent)
     hint:SetFrameStrata("FULLSCREEN_DIALOG")
-    hint:SetPoint("BOTTOM", lockButton, "TOP", 0, 8)
     local box = hint:CreateTexture(nil, "BACKGROUND")
     box:SetAllPoints()
     box:SetColorTexture(0.05, 0.03, 0.01, 0.88)
@@ -1086,9 +1109,18 @@ local function HookMap()
     hint.text:SetFont(Theme.fontFiles.text, 14, "")
     hint.text:SetShadowColor(0, 0, 0, 1)
     hint.text:SetShadowOffset(1, -1)
+    hint.text:SetJustifyH("CENTER")
+    hint.text:SetSpacing(2)
     hint.SetText = function(self, text)
-        self.text:SetText(text)
-        self:SetSize(self.text:GetStringWidth() + 28, self.text:GetStringHeight() + 14)
+        if self.width then
+            self.text:SetWidth(self.width - 20)
+            self.text:SetText(text)
+            self:SetSize(self.width, self.text:GetStringHeight() + 16)
+        else
+            self.text:SetWidth(0)
+            self.text:SetText(text)
+            self:SetSize(self.text:GetStringWidth() + 28, self.text:GetStringHeight() + 14)
+        end
     end
     hint:Hide()
     hooked = true
