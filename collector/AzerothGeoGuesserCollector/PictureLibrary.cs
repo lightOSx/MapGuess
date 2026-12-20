@@ -198,7 +198,19 @@ public sealed class PictureLibrary
                 }
                 continue;
             }
-            if (existing != null) continue;
+            if (existing != null)
+            {
+                // Taken out, then brought back in game with /agg keep: its files come back too.
+                if (existing["removed"]?.GetValue<bool>() == true)
+                {
+                    MoveBackFromRemoved(existing);
+                    existing.Remove("removed");
+                    existing.Remove("removedAt");
+                    existing["keptAt"] = DateTime.Now.ToString("s");
+                    changed = true;
+                }
+                continue;
+            }
 
             var screenshot = FindScreenshot(shot, files, used);
             if (screenshot == null)
@@ -268,6 +280,21 @@ public sealed class PictureLibrary
             if (record[key]?.GetValue<string>() is not { } rel) continue;
             var from = Path.Combine(Root, rel.Replace('/', Path.DirectorySeparatorChar));
             if (File.Exists(from)) File.Move(from, Path.Combine(RemovedFolder, Path.GetFileName(from)), overwrite: true);
+        }
+    }
+
+    private void MoveBackFromRemoved(JsonObject record)
+    {
+        foreach (var key in new[] { "file", "original", "meta" })
+        {
+            if (record[key]?.GetValue<string>() is not { } rel) continue;
+            var to = Path.Combine(Root, rel.Replace('/', Path.DirectorySeparatorChar));
+            var from = Path.Combine(RemovedFolder, Path.GetFileName(to));
+            if (File.Exists(from) && !File.Exists(to))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Move(from, to);
+            }
         }
     }
 

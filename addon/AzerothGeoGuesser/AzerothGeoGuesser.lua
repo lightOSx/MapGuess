@@ -6,6 +6,7 @@
 --   /agg snap   take a picture (also a keybind: Key Bindings > AddOns > AzerothGeoGuesser)
 --   /agg undo   drop the last picture from the library
 --   /agg remove N  drop picture #N (numbers from /agg list)
+--   /agg keep N    bring back picture #N after undo or remove
 --   /agg list   the last few pictures
 --
 -- A shot: turn off names over heads, zoom to first person, hide the interface, take a JPG
@@ -417,6 +418,22 @@ local function Remove(seq)
     Say(string.format("No picture #%d. /agg list shows the numbers.", seq))
 end
 
+-- Brings back a picture taken out with undo or remove (by mistake: the wrong number).
+local function Keep(seq)
+    for _, r in ipairs(AzerothGeoGuesserDB.shots) do
+        if r.seq == seq then
+            if r.removed then
+                r.removed = nil
+                Say(string.format("Picture #%d (%s) is back in. It returns to your library after /reload or logout.", r.seq, tostring(r.subzone or r.zone)))
+            else
+                Say(string.format("Picture #%d is already in.", seq))
+            end
+            return
+        end
+    end
+    Say(string.format("No picture #%d.", seq))
+end
+
 local function List()
     local shown = 0
     for i = #AzerothGeoGuesserDB.shots, 1, -1 do
@@ -447,9 +464,11 @@ SlashCmdList.AZEROTHGEOGUESSER = function(msg)
         List()
     elseif msg:match("^remove %d+$") then
         Remove(tonumber(msg:match("%d+")))
+    elseif msg:match("^keep %d+$") then
+        Keep(tonumber(msg:match("%d+")))
     else
         Say(string.format("/agg opens the game. Taking pictures: %d taken. /agg snap takes one (or set a key: Key Bindings > AddOns > AzerothGeoGuesser). "
-            .. "/agg undo drops the last one, /agg remove <number> any one. /agg list shows recent ones.", Kept()))
+            .. "/agg undo drops the last one, /agg remove <number> any one, /agg keep <number> brings one back. /agg list shows recent ones.", Kept()))
     end
 end
 

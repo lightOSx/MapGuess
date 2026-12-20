@@ -14,6 +14,7 @@ Setup: full game restart the first time (new addon folder). Start `collector\pub
 - [ ] While dead: "Not while dead."
 - [ ] With a target: "Clear your target first (Esc)...". With the cursor over a creature: "Move your cursor off <name>...". The picture never shows a name label or selection circle.
 - [ ] `/agg list` shows the last 5; `/agg undo` drops the last one. `/agg remove 2` drops picture #2; `/agg remove 99`: "No picture #99".
+- [ ] `/agg keep 2` brings #2 back; after /reload the collector moves its files back from removed\ into pictures\.
 - [ ] Near a guard or quest giver: no green NPC names, no quest circles at their feet.
 
 ## Collecting

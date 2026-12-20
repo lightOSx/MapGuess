@@ -236,6 +236,21 @@ AzerothGeoGuesserDB = {
     }
 
     [TestMethod]
+    public void KeepBringsARemovedPictureBack()
+    {
+        MakeScreenshot("121826_200608");
+        Library.Collect(Shots(Shot(1, "121826_200608")), Screens);
+        Library.Collect(Shots(Shot(1, "121826_200608", removed: true)), Screens);
+
+        var result = Library.Collect(Shots(Shot(1, "121826_200608")), Screens);
+        Assert.AreEqual(1, result.Total);
+        Assert.AreEqual(0, result.Added);
+        Assert.IsTrue(File.Exists(Path.Combine(Library.PicturesFolder, "AldricStormheart-1797642368-1.jpg")));
+        Assert.IsFalse(File.Exists(Path.Combine(Library.RemovedFolder, "AldricStormheart-1797642368-1.jpg")));
+        Assert.IsNull(Library.LoadCatalog()[0]!["removed"]);
+    }
+
+    [TestMethod]
     public void AShotRemovedBeforeCollectingIsNeverAdded()
     {
         MakeScreenshot("121826_200608");
