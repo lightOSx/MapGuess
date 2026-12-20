@@ -509,9 +509,11 @@ local function ShowPicture(pic)
 end
 
 -- Map coordinates the way players and TomTom write them: x, y out of 100 on the zone map.
--- A small square in the pin's colour, for the key beside the map.
+-- The round dot the pins are drawn with (white, coloured in the game), and the same dot in
+-- the pin's colour for the key beside the map.
+local DOT = "Interface\\AddOns\\AzerothGeoGuesser\\Media\\Dot"
 local function Swatch(r, g, b)
-    return string.format("|TInterface\\Buttons\\WHITE8X8:12:12:0:0:8:8:0:8:0:8:%d:%d:%d|t", r * 255, g * 255, b * 255)
+    return string.format("|T%s:13:13:0:0:64:64:0:64:0:64:%d:%d:%d|t", DOT, r * 255, g * 255, b * 255)
 end
 
 -- The box beside the map after locking in: a key for both pins, each with its zone and
@@ -819,9 +821,11 @@ end
 local function Pin(key, r, g, b)
     if not pins[key] then
         local edge = Layer():CreateTexture(nil, "ARTWORK", nil, 1)
-        edge:SetColorTexture(0, 0, 0, 1)
+        edge:SetTexture(DOT)
+        edge:SetVertexColor(0, 0, 0, 1)
         local fill = Layer():CreateTexture(nil, "ARTWORK", nil, 2)
-        fill:SetColorTexture(r, g, b, 1)
+        fill:SetTexture(DOT)
+        fill:SetVertexColor(r, g, b, 1)
         pins[key] = { edge = edge, fill = fill }
     end
     return pins[key]
@@ -894,7 +898,7 @@ local function PlacePin(key, r, g, b, x, y)
     local scale = child:GetEffectiveScale() / UIParent:GetEffectiveScale()
     -- The colour is pinned inside the black edge (not centred on its own), so the two can't be
     -- rounded to different pixels and drift apart.
-    local size = (key == "truth" and 16 or 14) / scale
+    local size = (key == "truth" and 18 or 16) / scale
     local inset = 3 / scale
     p.edge:SetSize(size, size)
     p.edge:ClearAllPoints()
