@@ -196,7 +196,7 @@ end
 ---------------------------------------------------------------------------
 
 local win, ui = nil, {}
-local Refresh, StartRound, OpenGuessMap, ShowBig
+local Refresh, StartRound, OpenGuessMap, ShowBig, Skip
 
 local function Button(parent, text, width, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -281,9 +281,14 @@ local function Build()
             ui.onAction()
         end
     end)
-    ui.action:SetPoint("RIGHT", -16, 0)
+    ui.action:SetPoint("TOPRIGHT", -16, -24)
     ui.action:SetHeight(40)
     ui.action:GetFontString():SetFont(Theme.fontFiles.text, 15, "")
+    -- Skip: 0 points, still one of the round's pictures, so best scores stay fair.
+    ui.skip = Button(bar, "Skip this one", 190, function() Skip() end)
+    ui.skip:SetPoint("TOP", ui.action, "BOTTOM", 0, -10)
+    ui.skip:SetHeight(26)
+    ui.skip:Hide()
 
     win:SetScript("OnShow", function() Refresh() end)
     win:Hide()
@@ -293,6 +298,7 @@ local function SetAction(text, fn)
     ui.action:SetText(text)
     ui.onAction = fn
     ui.action:Show()
+    ui.skip:Hide()
 end
 
 local function Cover(titleText, bodyText)
@@ -372,6 +378,7 @@ function Refresh()
             .. string.format("Up to %s points a picture: %s for the right continent, %s more for the right zone, "
                 .. "and up to %s for how close you are. Within %d yards counts as spot on.\n\n",
                 Commas(MAX_POINTS), POINTS_CONTINENT, POINTS_ZONE, POINTS_CLOSE, GRACE_YARDS)
+            .. "Stumped? Skip it for 0 points; the round total shows where it was.\n\n"
             .. "Click a picture to see it bigger. Nothing needs travel: play in a queue, on a flight, at the auction house.")
         ui.line1:SetText(string.format("%d pictures to discover", count))
         ui.line2:SetText(g.played > 0
@@ -385,6 +392,7 @@ function Refresh()
         ui.line2:SetText(string.format("Round score: %s", Commas(state.total)))
         ui.line3:SetText("Where was this taken? Click the picture to see it bigger.")
         SetAction("Make your guess", OpenGuessMap)
+        ui.skip:Show()
     elseif state.phase == "result" then
         local r = state.results[state.index]
         ShowPicture(r.pic)
@@ -409,8 +417,13 @@ function Refresh()
     elseif state.phase == "summary" then
         local lines = {}
         for i, r in ipairs(state.results) do
-            lines[#lines + 1] = string.format("%d.  %s, %s  ·  %s points%s", i, r.pic.zone, r.pic.continentName,
+            if r.skipped then
+                lines[#lines + 1] = string.format("%d.  Skipped  ·  it was %s, %s (%.1f, %.1f)", i, r.pic.zone,
+                    r.pic.continentName, r.pic.x * 100, r.pic.y * 100)
+            else
+                lines[#lines + 1] = string.format("%d.  %s, %s  ·  %s points%s", i, r.pic.zone, r.pic.continentName,
                 Commas(r.points), r.rightZone and r.yards and r.yards <= GRACE_YARDS and "  (spot on!)" or "")
+            end
         end
         local newBest = state.newBest and "  |cff66ff66New personal best!|r" or ""
         Cover(string.format("Round total: %s of %s", Commas(state.total), Commas(MAX_POINTS * #state.round)),
@@ -442,6 +455,24 @@ local function Finish()
     while #g.rounds > HISTORY do
         table.remove(g.rounds, 1)
     end
+end
+
+-- Skip the picture on screen: 0 points, on to the next (or the round total after the last).
+-- Where it was is listed in the round total.
+function Skip()
+    local pic = Current()
+    if state.phase ~= "picture" or not pic then
+        return
+    end
+    state.results[state.index] = { pic = pic, points = 0, skipped = true }
+    if state.index >= #state.round then
+        Finish()
+        state.phase = "summary"
+    else
+        state.index = state.index + 1
+        Data().seen[Current().id] = time()
+    end
+    Refresh()
 end
 
 ---------------------------------------------------------------------------

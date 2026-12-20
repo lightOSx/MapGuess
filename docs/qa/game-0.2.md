@@ -10,6 +10,7 @@ Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folde
 ## A picture
 - [ ] **Start a round** shows a picture, "Picture 1 of 5", "Round score: 0".
 - [ ] Clicking the picture shows it big; a click or Esc closes it.
+- [ ] **Skip this one** (under Make your guess) moves to the next picture with 0 points; on the last picture it goes to the round total, which lists "Skipped · it was <zone> (x, y)".
 
 ## Guessing on the map
 - [ ] **Make your guess**: the window hides, the world map opens on the whole world (not your zone), with the picture small in the bottom left and a disabled **Lock in guess**.
