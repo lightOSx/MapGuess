@@ -892,12 +892,21 @@ local function PlacePin(key, r, g, b, x, y)
     local child = Child()
     local p = Pin(key, r, g, b)
     local scale = child:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    local big = key == "truth"
-    for i, t in ipairs({ p.edge, p.fill }) do
-        local size = (i == 1 and (big and 16 or 14) or (big and 11 or 9)) / scale
-        t:SetSize(size, size)
-        t:ClearAllPoints()
-        t:SetPoint("CENTER", child, "TOPLEFT", x * child:GetWidth(), -y * child:GetHeight())
+    -- The colour is pinned inside the black edge (not centred on its own), so the two can't be
+    -- rounded to different pixels and drift apart.
+    local size = (key == "truth" and 16 or 14) / scale
+    local inset = 3 / scale
+    p.edge:SetSize(size, size)
+    p.edge:ClearAllPoints()
+    p.edge:SetPoint("CENTER", child, "TOPLEFT", x * child:GetWidth(), -y * child:GetHeight())
+    p.fill:ClearAllPoints()
+    p.fill:SetPoint("TOPLEFT", p.edge, "TOPLEFT", inset, -inset)
+    p.fill:SetPoint("BOTTOMRIGHT", p.edge, "BOTTOMRIGHT", -inset, inset)
+    for _, t in ipairs({ p.edge, p.fill }) do
+        if t.SetSnapToPixelGrid then
+            t:SetSnapToPixelGrid(false)
+            t:SetTexelSnappingBias(0)
+        end
         t:Show()
     end
     return x * child:GetWidth(), -y * child:GetHeight()
