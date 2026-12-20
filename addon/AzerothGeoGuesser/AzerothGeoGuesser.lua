@@ -219,6 +219,32 @@ end
 
 local shot -- the shot in progress, or nil
 
+-- A backstop for names that ignore the settings above (a level 60 player's nameplate still got
+-- into a picture, 2026-12-20; likely a nameplate addon or a party member's plate): every
+-- nameplate on screen is hidden for the shot and shown again after.
+local hiddenPlates = {}
+local function HidePlates()
+    if not (C_NamePlate and C_NamePlate.GetNamePlates) then
+        return
+    end
+    local ok, plates = pcall(C_NamePlate.GetNamePlates)
+    if not ok or type(plates) ~= "table" then
+        return
+    end
+    for _, plate in ipairs(plates) do
+        if plate:IsShown() and pcall(plate.Hide, plate) then
+            hiddenPlates[#hiddenPlates + 1] = plate
+        end
+    end
+end
+
+local function ShowPlates()
+    for i, plate in ipairs(hiddenPlates) do
+        pcall(plate.Show, plate)
+        hiddenPlates[i] = nil
+    end
+end
+
 local function Finish(succeeded)
     if not shot then
         return
@@ -228,6 +254,7 @@ local function Finish(succeeded)
     if not UIParent:IsShown() then
         UIParent:Show()
     end
+    ShowPlates()
     RestoreSettings()
     if s.zoomBefore and s.zoomBefore > FIRST_PERSON and CameraZoomOut then
         pcall(CameraZoomOut, s.zoomBefore)
@@ -266,6 +293,7 @@ local function Snap()
         return Abort("combat started.")
     end
     UIParent:Hide()
+    HidePlates()
     -- A short pause so the hidden interface is really gone from the frame.
     C_Timer.After(0.4, function()
         if not shot then

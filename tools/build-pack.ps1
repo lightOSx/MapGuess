@@ -7,6 +7,9 @@
 # The id is the picture's timestamp, so file names say nothing about who took it, and character
 # names are never written into the pack. Pictures no longer in the library are deleted from the
 # pack folder. A new picture file needs a full game restart before the game can show it.
+#
+# <Library>\edited\<pack id>.jpg, when there, is used in place of the library's file: a copy with
+# something blurred out (a player's name that slipped into the shot). The original stays as it was.
 param(
     [string]$Library = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'AzerothGeoGuesser Library'),
     [string]$PackName = 'Pack 1'
@@ -33,6 +36,8 @@ foreach ($p in @($catalog.pictures)) {
     $continent = @($p.mapChain) | Where-Object { $_.type -eq 2 } | Select-Object -First 1
     if (-not $zone -or -not $continent -or $null -eq $p.x -or $null -eq $p.y) { $problems += "#$($p.seq): no zone, continent or position, skipped"; continue }
     if ($zone.id -ne $p.mapID) { $problems += "#$($p.seq): taken on map $($p.mapID), not its zone map $($zone.id), skipped"; continue }
+    $edited = Join-Path $Library "edited\$([string]$p.t).jpg"
+    if (Test-Path $edited) { $src = $edited }
     $pictures += [pscustomobject]@{
         Id = [string]$p.t; Src = $src; Map = [int]$p.mapID; X = [double]$p.x; Y = [double]$p.y
         Zone = [string]$zone.name; Subzone = [string]$p.subzone
