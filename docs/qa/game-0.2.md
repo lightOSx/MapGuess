@@ -20,7 +20,13 @@ Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folde
 - [ ] Closing the map before locking in brings the window back on the same picture (no points).
 
 ## Reveal and result
-- [ ] **Lock in guess**: the map jumps to the true zone with a green pin (and your red pin plus a gold line if you picked that zone); the button says **See result**.
+- [ ] Pins sit on top of everything on the map: mountains, explored areas, town icons never cover them.
+- [ ] **Lock in guess**, right zone: the zone map with your red pin, the green true spot and a gold line between them.
+- [ ] Right continent, wrong zone: the continent map with both pins and the line.
+- [ ] Wrong continent: the world map with both pins and the line.
+- [ ] **Zoom to the answer** shows the true zone close up (green pin, plus your red one if it's on that map); **Show both** goes back.
+- [ ] Browsing other maps after locking in: each pin shows on any map that contains it.
+- [ ] The hint says how many yards away you were. The button says **See result**.
 - [ ] **See result** (or closing the map): the window shows the picture with "+N points", "It was <zone>, <continent> (<subzone>)" and how far your pin was.
 - [ ] Right zone within about 40 yards says "spot on" and scores 1,000.
 - [ ] Wrong zone says what you guessed; wrong continent scores 0.

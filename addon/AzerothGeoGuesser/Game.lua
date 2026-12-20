@@ -465,22 +465,75 @@ end
 ---------------------------------------------------------------------------
 
 local hooked, downMap, guess = false, nil, nil
-local pins, line, lockButton, thumb, hint = {}, nil, nil, nil, nil
+local pins, line, layer, lockButton, zoomButton, thumb, hint = {}, nil, nil, nil, nil, nil, nil
+local revealMap   -- after locking in: the map that shows your pin and the true spot together
 
 local function Child()
     return WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
 end
 
+-- The pins get their own layer above everything the map draws. Terrain, explored areas and town
+-- markers are frames above the map's own textures, and they covered the first version's pins.
+-- The layer never takes the mouse, so clicks still reach the map.
+local function Layer()
+    local child = Child()
+    if not layer then
+        layer = CreateFrame("Frame", nil, child)
+        layer:SetAllPoints(child)
+        layer:EnableMouse(false)
+    end
+    layer:SetFrameLevel(math.min(child:GetFrameLevel() + 1500, 9000))
+    return layer
+end
+
 local function Pin(key, r, g, b)
     if not pins[key] then
-        local child = Child()
-        local edge = child:CreateTexture(nil, "OVERLAY", nil, 6)
+        local edge = Layer():CreateTexture(nil, "OVERLAY", nil, 6)
         edge:SetColorTexture(0, 0, 0, 1)
-        local fill = child:CreateTexture(nil, "OVERLAY", nil, 7)
+        local fill = Layer():CreateTexture(nil, "OVERLAY", nil, 7)
         fill:SetColorTexture(r, g, b, 1)
         pins[key] = { edge = edge, fill = fill }
     end
     return pins[key]
+end
+
+-- Where a point on one map falls on another map (0 to 1 across), or nil if that map doesn't show it.
+-- First the map's own placement of one map on another, then by way of the world position.
+local function PosOn(fromMap, x, y, target)
+    if fromMap == target then
+        return x, y
+    end
+    if C_Map and C_Map.GetMapRectOnMap then
+        local ok, minX, maxX, minY, maxY = pcall(C_Map.GetMapRectOnMap, fromMap, target)
+        if ok and minX and maxX and minY and maxY and maxX > minX and maxY > minY then
+            return minX + x * (maxX - minX), minY + y * (maxY - minY)
+        end
+    end
+    if C_Map and C_Map.GetWorldPosFromMapPos and C_Map.GetMapPosFromWorldPos and CreateVector2D then
+        local ok, instance, world = pcall(C_Map.GetWorldPosFromMapPos, fromMap, CreateVector2D(x, y))
+        if ok and instance and world then
+            local ok2, _, pos = pcall(C_Map.GetMapPosFromWorldPos, instance, world, target)
+            if ok2 and pos then
+                local px, py = pos:GetXY()
+                if px and py and px >= 0 and px <= 1 and py >= 0 and py <= 1 then
+                    return px, py
+                end
+            end
+        end
+    end
+end
+
+-- The smallest map that shows both: the zone, else the continent, else the whole world.
+-- If the game can't place the points on a bigger map, the true zone (the true spot only).
+local function ChooseRevealMap(pic, g)
+    if g.map == pic.map then
+        return pic.map
+    end
+    local wider = Ancestor(g.map, CONTINENT_TYPE) == pic.continent and pic.continent or WORLD_MAP
+    if PosOn(pic.map, pic.x, pic.y, wider) and PosOn(g.map, g.x, g.y, wider) then
+        return wider
+    end
+    return pic.map
 end
 
 local function PlacePin(key, r, g, b, x, y)
@@ -513,18 +566,36 @@ local function DrawPins()
     if not (state.phase == "guessing" or state.phase == "reveal") or not Child() then
         return
     end
+    Layer()   -- keep the pin layer above whatever the map added since
     local current = WorldMapFrame:GetMapID()
-    local gx, gy, tx, ty
-    if guess and guess.map == current then
-        gx, gy = PlacePin("guess", 1, 0.2, 0.2, guess.x, guess.y)
-    end
     local pic = Current()
-    if state.phase == "reveal" and pic and pic.map == current then
-        tx, ty = PlacePin("truth", 0.3, 1, 0.3, pic.x, pic.y)
+    local gx, gy, tx, ty
+    if guess then
+        -- While guessing, your pin only shows on the zone you put it in; after locking in, on any
+        -- map that contains it (the continent, the world), next to the true spot.
+        local x, y
+        if state.phase == "reveal" then
+            x, y = PosOn(guess.map, guess.x, guess.y, current)
+        elseif guess.map == current then
+            x, y = guess.x, guess.y
+        end
+        if x then
+            gx, gy = PlacePin("guess", 1, 0.2, 0.2, x, y)
+        end
+    end
+    if state.phase == "reveal" and pic then
+        local x, y = PosOn(pic.map, pic.x, pic.y, current)
+        if x then
+            tx, ty = PlacePin("truth", 0.3, 1, 0.3, x, y)
+        end
+    end
+    if zoomButton and state.phase == "reveal" and pic then
+        zoomButton:SetText(current == pic.map and "Show both" or "Zoom to the answer")
+        zoomButton:SetShown(revealMap ~= pic.map or current ~= pic.map)
     end
     if gx and tx then
-        if not line and Child().CreateLine then
-            local ok, l = pcall(Child().CreateLine, Child(), nil, "OVERLAY", nil, 5)
+        if not line and Layer().CreateLine then
+            local ok, l = pcall(Layer().CreateLine, Layer(), nil, "OVERLAY", nil, 5)
             if ok then
                 line = l
                 line:SetColorTexture(1, 0.85, 0.3, 0.9)
@@ -547,10 +618,11 @@ local function EndMapMode()
     HidePins()
     if lockButton then
         lockButton:Hide()
+        zoomButton:Hide()
         thumb:Hide()
         hint:Hide()
     end
-    guess = nil
+    guess, revealMap = nil, nil
 end
 
 local function LockIn()
@@ -573,8 +645,21 @@ local function LockIn()
     state.phase = "reveal"
     lockButton:SetText("See result")
     lockButton:SetEnabled(true)
-    hint:SetText(string.format("|cff66ff66Green|r is where it was taken: %s. |cffff4444Red|r is your guess.", pic.zone))
-    pcall(WorldMapFrame.SetMapID, WorldMapFrame, pic.map)
+    local away = r.yards and string.format(", %s yards away", Commas(r.yards)) or ", on another continent"
+    hint:SetText(string.format("|cff66ff66Green|r is where it was taken: %s. |cffff4444Red|r is your guess%s.", pic.zone, away))
+    revealMap = ChooseRevealMap(pic, guess)
+    pcall(WorldMapFrame.SetMapID, WorldMapFrame, revealMap)
+    DrawPins()
+end
+
+-- After locking in: switch between the close-up of the true spot and the map with both pins.
+local function ToggleZoom()
+    local pic = Current()
+    if state.phase ~= "reveal" or not pic then
+        return
+    end
+    local target = WorldMapFrame:GetMapID() == pic.map and revealMap or pic.map
+    pcall(WorldMapFrame.SetMapID, WorldMapFrame, target)
     DrawPins()
 end
 
@@ -639,6 +724,13 @@ local function HookMap()
     lockButton:SetFrameStrata("FULLSCREEN_DIALOG")
     lockButton:SetScript("OnClick", LockIn)
 
+    zoomButton = CreateFrame("Button", nil, WorldMapFrame, "UIPanelButtonTemplate")
+    zoomButton:SetSize(170, 32)
+    zoomButton:SetPoint("LEFT", lockButton, "RIGHT", 10, 0)
+    zoomButton:SetFrameStrata("FULLSCREEN_DIALOG")
+    zoomButton:SetScript("OnClick", ToggleZoom)
+    zoomButton:Hide()
+
     -- The picture you're guessing, small in the corner of the map. Click it to see it big.
     thumb = CreateFrame("Button", nil, WorldMapFrame)
     thumb:SetSize(256, 144)
@@ -680,6 +772,7 @@ function OpenGuessMap()
     lockButton:SetText("Lock in guess")
     lockButton:SetEnabled(false)
     lockButton:Show()
+    zoomButton:Hide()
     thumb.tex:SetTexture(Current().texture)
     thumb:Show()
     hint:SetText("Zoom into the zone you think it is, then click the spot.")
