@@ -37,6 +37,7 @@ Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folde
 - [ ] Pins and the gold line sit on top of everything on the map, quest markers included.
 - [ ] Very close guesses: the line still shows over the pins, with a label "spot on · N yards" (or "N yards" further away).
 - [ ] Nothing of ours sits on the map: the small picture, the hint and the buttons are in a column beside it (hint wraps to the picture width).
+- [ ] The box beside the map reads in short lines: a green and a red square key "Where it was taken" / "Your guess", each with zone and coordinates, then the distance.
 - [ ] Maximized map (no room beside): hint and buttons under the map, with "See the picture"; if no room under either, a small strip at the map bottom.
 - [ ] The hint box above the buttons is readable (dark box, gold edge): what to do while guessing; after locking in, the distance and both coordinates.
 - [ ] **Lock in guess**, right zone: the zone map with your red pin, the green true spot and a gold line between them.

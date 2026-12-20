@@ -509,6 +509,35 @@ local function ShowPicture(pic)
 end
 
 -- Map coordinates the way players and TomTom write them: x, y out of 100 on the zone map.
+-- A small square in the pin's colour, for the key beside the map.
+local function Swatch(r, g, b)
+    return string.format("|TInterface\\Buttons\\WHITE8X8:12:12:0:0:8:8:0:8:0:8:%d:%d:%d|t", r * 255, g * 255, b * 255)
+end
+
+-- The box beside the map after locking in: a key for both pins, each with its zone and
+-- coordinates on its own line, then how far apart they are.
+local function RevealKey(r)
+    local g, p = r.guess, r.pic
+    local info = MapInfo(g.map)
+    local away
+    if r.yards and r.rightZone and r.yards <= GRACE_YARDS then
+        away = string.format("|cffffd100Spot on|r (%d yards)", r.yards)
+    elseif r.yards then
+        away = string.format("|cffffd100%s yards|r apart", Commas(r.yards))
+    else
+        away = "|cffffd100On another continent|r"
+    end
+    return table.concat({
+        Swatch(0.3, 1, 0.3) .. "  |cff66ff66Where it was taken|r",
+        string.format("%s  %.1f, %.1f", p.zone, p.x * 100, p.y * 100),
+        "",
+        Swatch(1, 0.2, 0.2) .. "  |cffff5555Your guess|r",
+        string.format("%s  %.1f, %.1f", info and info.name or "Another zone", g.x * 100, g.y * 100),
+        "",
+        away,
+    }, "\n")
+end
+
 local function CoordsLine(r)
     local g, p = r.guess, r.pic
     if g.map == p.map then
@@ -975,9 +1004,7 @@ local function LockIn()
     state.phase = "reveal"
     lockButton:SetText("See result")
     lockButton:SetEnabled(true)
-    local away = r.yards and string.format(", %s yards away", Commas(r.yards)) or ", on another continent"
-    hint:SetText(string.format("|cff66ff66Green|r is where it was taken: %s. |cffff4444Red|r is your guess%s.\n%s",
-        pic.zone, away, CoordsLine(r)))
+    hint:SetText(RevealKey(r))
     revealMap = ChooseRevealMap(pic, guess)
     pcall(WorldMapFrame.SetMapID, WorldMapFrame, revealMap)
     PlaceThumb()
@@ -1010,7 +1037,7 @@ local function OnMapUp(container, button)
     end
     local info = MapInfo(upMap)
     if not info or info.mapType ~= ZONE_TYPE then
-        hint:SetText("Zoom into a zone first: click a continent, then a zone. Then click where you think it is.")
+        hint:SetText("Zoom into a zone first.\n\nClick a continent, then a zone,\nthen the spot.")
         return
     end
     local ok, cx, cy = pcall(container.GetNormalizedCursorPosition, container)
@@ -1018,7 +1045,8 @@ local function OnMapUp(container, button)
         return
     end
     guess = { map = upMap, x = cx, y = cy }
-    hint:SetText(string.format("Your pin is in %s. Click again to move it, or lock it in.", info.name))
+    hint:SetText(string.format("%s  |cffff5555Your guess|r\n%s  %.1f, %.1f\n\nClick again to move it,\nor lock it in.",
+        Swatch(1, 0.2, 0.2), info.name, cx * 100, cy * 100))
     DrawPins()
 end
 
@@ -1144,7 +1172,7 @@ function OpenGuessMap()
     lockButton:Show()
     zoomButton:Hide()
     thumb.tex:SetTexture(Current().texture)
-    hint:SetText("Zoom into the zone you think it is, then click the spot.")
+    hint:SetText("Zoom into the zone\nyou think it is,\nthen click the spot.")
     hint:Show()
     if not WorldMapFrame:IsShown() then
         ShowUIPanel(WorldMapFrame)
