@@ -3,7 +3,7 @@
 Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folder). Before each test session after changes: `cd tools/luacheck && node check.js ../../addon/*/*.lua ../../addon/AzerothGeoGuesser/Pictures/*.lua`.
 
 ## Menu
-- [ ] `/agg` opens the window on "How to play" with two buttons: **Hourly challenge** and **Free roam**, the picture count, and how many minutes are left this hour.
+- [ ] `/agg` opens the window on "How to play" with two buttons: **Hourly challenge** and **Free play**, the picture count, and how many minutes are left this hour.
 - [ ] `/agg` again (or Esc) closes it. `/agg help` still shows the picture-taking help; `/agg snap` still takes a picture.
 - [ ] The window can be dragged and fits on the screen. **Menu** (top right) goes back to the menu from anywhere but the map.
 
@@ -16,8 +16,8 @@ Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folde
 - [ ] Once done, the menu says **This hour's results** (no second scored try) and when the next set starts. After the hour changes, a new set.
 - [ ] Starting at about :58 and finishing after the hour: it still counts for the hour you started ("Finish your set: it counts for the HH:00 hour").
 
-## Free roam
-- [ ] **Free roam**: one picture after another, points for each, **Next picture** after each result; no total.
+## Free play
+- [ ] **Free play**: one picture after another, points for each, **Next picture** after each result; no total.
 - [ ] **Skip this one** just brings another picture (no points, not counted).
 - [ ] The bar shows pictures played, average points and right zones; they survive `/reload`.
 

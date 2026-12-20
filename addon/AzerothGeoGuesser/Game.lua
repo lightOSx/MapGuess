@@ -172,7 +172,7 @@ local Refresh, OpenGuessMap, ShowBig, Skip
 --   Hourly challenge: the same 10 pictures for everyone in the same clock hour, one scored try
 --     each hour; a skip scores 0. Progress is saved as you go, so closing or /reload resumes it.
 --     (A leaderboard for each hour comes later.)
---   Free roam: picture after picture, points for each, no total; a skip just brings another.
+--   Free play: picture after picture, points for each, no total; a skip just brings another.
 ---------------------------------------------------------------------------
 
 local state = { phase = "start" }   -- phases: start, picture, guessing, reveal, result, summary
@@ -227,7 +227,7 @@ local function HourRecord(hour)
     return g.hourly[key]
 end
 
--- Free roam: a picture you haven't seen, else one of those seen longest ago; never the same twice running.
+-- Free play: a picture you haven't seen, else one of those seen longest ago; never the same twice running.
 local function PickFree(exclude)
     local g = Data()
     local fresh, old = {}, {}
@@ -261,7 +261,7 @@ local function MarkSeen()
     end
 end
 
--- Keeps a scored (or skipped) picture: in the hour's saved record, or in free roam's totals.
+-- Keeps a scored (or skipped) picture: in the hour's saved record, or in free play's totals.
 local function Record(r)
     state.results[state.index] = r
     state.total = state.total + r.points
@@ -355,7 +355,7 @@ local function NextPicture()
 end
 
 -- Hourly: 0 points and on to the next (where it was shows in the hour's results).
--- Free roam: simply another picture.
+-- Free play: simply another picture.
 function Skip()
     local pic = Current()
     if state.phase ~= "picture" or not pic then
@@ -467,8 +467,9 @@ local function Build()
             ui.onAction()
         end
     end)
-    ui.action:SetPoint("TOPRIGHT", -16, -24)
-    ui.action:SetHeight(40)
+    -- Both buttons the same size and lettering, side by side in weight (one sits above the other).
+    ui.action:SetPoint("TOPRIGHT", -16, -26)
+    ui.action:SetHeight(34)
     ui.action:GetFontString():SetFont(Theme.fontFiles.text, 15, "")
     ui.second = Button(bar, "", 190, function()
         if ui.onSecond then
@@ -476,7 +477,8 @@ local function Build()
         end
     end)
     ui.second:SetPoint("TOP", ui.action, "BOTTOM", 0, -10)
-    ui.second:SetHeight(26)
+    ui.second:SetHeight(34)
+    ui.second:GetFontString():SetFont(Theme.fontFiles.text, 15, "")
 
     win:SetScript("OnShow", function() Refresh() end)
     win:Hide()
@@ -581,9 +583,9 @@ end
 local function FreeStats()
     local f = Data().free
     if f.played == 0 then
-        return "Free roam: no pressure, just pictures."
+        return "Free play: no pressure, just pictures."
     end
-    return string.format("Free roam: %d pictures  ·  average %s points  ·  %d right zones",
+    return string.format("Free play: %d pictures  ·  average %s points  ·  %d right zones",
         f.played, Commas(f.points / f.played), f.rightZones)
 end
 
@@ -634,7 +636,7 @@ function Refresh()
         Cover("How to play",
             string.format("|cffffd100Hourly challenge|r: everyone playing this hour gets the same %d pictures. "
                 .. "One try each hour; a skip scores 0. Up to %s points.\n\n", HOURLY_SIZE, Commas(MAX_POINTS * HOURLY_SIZE))
-            .. "|cffffd100Free roam|r: picture after picture, points for each, skip any you like.\n\n"
+            .. "|cffffd100Free play|r: picture after picture, points for each, skip any you like.\n\n"
             .. "For each picture, click Make your guess, zoom the world map into the zone you think it is, click the "
             .. string.format("spot and lock it in. Up to %s points a picture: %s for the right continent, %s more for "
                 .. "the right zone, and up to %s for how close you are (within %d yards is spot on).\n\n",
@@ -647,7 +649,7 @@ function Refresh()
         ui.line4:SetText(g.free.played > 0 and FreeStats() or "")
         local rec = g.hourly[tostring(HourNow())]
         local hourly = rec and rec.done and "This hour's results" or (rec and #rec.results > 0 and "Continue this hour" or "Hourly challenge")
-        SetButtons(hourly, StartHourly, "Free roam", StartFree)
+        SetButtons(hourly, StartHourly, "Free play", StartFree)
     elseif state.phase == "picture" then
         local pic = Current()
         ShowPicture(pic)
@@ -657,7 +659,7 @@ function Refresh()
             ui.line3:SetText(state.hour == HourNow() and string.format("%d min left this hour", MinutesLeft())
                 or string.format("Finish your set: it counts for the %s hour.", HourLabel(state.hour)))
         else
-            ui.line1:SetText("Free roam")
+            ui.line1:SetText("Free play")
             ui.line2:SetText(FreeStats())
             ui.line3:SetText("Where was this taken? Click the picture to see it bigger.")
         end
@@ -683,7 +685,7 @@ function Refresh()
         ui.line1:SetText("Hourly challenge complete")
         ui.line2:SetText(string.format("A new set in %d min. Hours played: %d", MinutesLeft(), g.hoursPlayed))
         ui.line3:SetText("The hourly leaderboard is coming in a later version.")
-        SetButtons("Free roam", StartFree, "Menu", ToMenu)
+        SetButtons("Free play", StartFree, "Menu", ToMenu)
     end
 end
 
