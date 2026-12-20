@@ -48,6 +48,7 @@ AzerothGeoGuesser_AddPack({
         { id = "1797736046", file = "1797736046.jpg", map = 1434, x = 0.41163, y = 0.23678, zone = "Stranglethorn Vale", subzone = "", continent = 1415, continentName = "Eastern Kingdoms", added = "2026-12-20" },
         { id = "1797736239", file = "1797736239.jpg", map = 1434, x = 0.3731, y = 0.47604, zone = "Stranglethorn Vale", subzone = "The Cape of Stranglethorn", continent = 1415, continentName = "Eastern Kingdoms", added = "2026-12-20" },
         { id = "1797737391", file = "1797737391.jpg", map = 1446, x = 0.44683, y = 0.39065, zone = "Tanaris", subzone = "Abyssal Sands", continent = 1414, continentName = "Kalimdor", added = "2026-12-20" },
+        { id = "1797737424", file = "1797737424.jpg", map = 1446, x = 0.41586, y = 0.35296, zone = "Tanaris", subzone = "Abyssal Sands", continent = 1414, continentName = "Kalimdor", added = "2026-12-20" },
         { id = "1797737520", file = "1797737520.jpg", map = 1446, x = 0.38378, y = 0.24713, zone = "Tanaris", subzone = "Sandsorrow Watch", continent = 1414, continentName = "Kalimdor", added = "2026-12-20" },
         { id = "1797737555", file = "1797737555.jpg", map = 1446, x = 0.39039, y = 0.20692, zone = "Tanaris", subzone = "Zul'Farrak", continent = 1414, continentName = "Kalimdor", added = "2026-12-20" },
         { id = "1797743759", file = "1797743759.jpg", map = 1446, x = 0.51843, y = 0.44861, zone = "Tanaris", subzone = "Broken Pillar", continent = 1414, continentName = "Kalimdor", added = "2026-12-20" },
@@ -66,5 +67,6 @@ AzerothGeoGuesser_AddPack({
         { id = "1797747388", file = "1797747388.jpg", map = 1431, x = 0.74288, y = 0.47242, zone = "Duskwood", subzone = "Darkshire", continent = 1415, continentName = "Eastern Kingdoms", added = "2026-12-20" },
         { id = "1797747447", file = "1797747447.jpg", map = 1434, x = 0.34022, y = 0.09547, zone = "Stranglethorn Vale", subzone = "Nesingwary's Expedition", continent = 1415, continentName = "Eastern Kingdoms", added = "2026-12-20" },
         { id = "1797747475", file = "1797747475.jpg", map = 1434, x = 0.29491, y = 0.26702, zone = "Stranglethorn Vale", subzone = "The Savage Coast", continent = 1415, continentName = "Eastern Kingdoms", added = "2026-12-20" },
+        { id = "1797777430", file = "1797777430.jpg", map = 1434, x = 0.24221, y = 0.67316, zone = "Stranglethorn Vale", subzone = "Southern Savage Coast", continent = 1415, continentName = "Eastern Kingdoms", added = "2026-12-20" },
     },
 })
