@@ -1,0 +1,3 @@
+# Pictures kept in the library but left out of the pack: one id (the picture's timestamp) per line.
+1797710546   # library #19, Verdantis River: near-duplicate of #18
+1797721708   # library #25, Farholde Keep: near-duplicate of #24

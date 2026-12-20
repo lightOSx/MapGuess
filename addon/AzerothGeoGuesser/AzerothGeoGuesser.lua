@@ -466,6 +466,10 @@ SlashCmdList.AZEROTHGEOGUESSER = function(msg)
         Remove(tonumber(msg:match("%d+")))
     elseif msg:match("^keep %d+$") then
         Keep(tonumber(msg:match("%d+")))
+    elseif #AzerothGeoGuesserDB.shots == 0 then
+        -- Players who've never taken a picture only hear about the game; the picture-taking
+        -- tools are for building the packs and stay out of their way.
+        Say("/agg opens the game: guess where each picture was taken. Hourly challenge or Free play.")
     else
         Say(string.format("/agg opens the game. Taking pictures: %d taken. /agg snap takes one (or set a key: Key Bindings > AddOns > AzerothGeoGuesser). "
             .. "/agg undo drops the last one, /agg remove <number> any one, /agg keep <number> brings one back. /agg list shows recent ones.", Kept()))

@@ -26,10 +26,17 @@ function Num([double]$v, [string]$fmt = '0.#####') { $v.ToString($fmt, $inv) }
 function LuaStr([string]$s) { '"' + ($s -replace '\\', '\\' -replace '"', '\"' -replace "`r|`n", ' ') + '"' }
 
 $catalog = Get-Content $catalogPath -Raw -Encoding UTF8 | ConvertFrom-Json
+# tools\pack-leave-out.txt: pictures kept in the library but left out of the pack (one picture
+# id, its timestamp, per line; # starts a note). For near-duplicates of a picture already in.
+$leaveOutPath = Join-Path $PSScriptRoot 'pack-leave-out.txt'
+$leaveOut = @{}
+if (Test-Path $leaveOutPath) {
+    Get-Content $leaveOutPath | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ } | ForEach-Object { $leaveOut[$_] = $true }
+}
 $pictures = @()
 $problems = @()
 foreach ($p in @($catalog.pictures)) {
-    if ($p.removed) { continue }
+    if ($p.removed -or $leaveOut[[string]$p.t]) { continue }
     $src = Join-Path $Library "pictures\$($p.id).jpg"
     if (-not (Test-Path $src)) { $problems += "#$($p.seq): file missing, skipped"; continue }
     $zone = @($p.mapChain) | Where-Object { $_.type -eq 3 } | Select-Object -First 1

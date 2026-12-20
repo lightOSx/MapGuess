@@ -24,7 +24,7 @@ After you lock in, the map shows your guess and the real spot with a line betwee
 
 ## The pictures
 
-The first pack has 64 pictures from across Eastern Kingdoms and Kalimdor: Stranglethorn Vale, Tanaris, Riverglades, Feralas, Thousand Needles, Redridge Mountains, Duskwood and Wetlands. Some are easy, some are deep cuts. More packs are coming.
+The first pack has 65 pictures from across Eastern Kingdoms and Kalimdor: Stormwind City, Stranglethorn Vale, Tanaris, Riverglades, Feralas, Thousand Needles, Redridge Mountains, Duskwood and Wetlands. Some are easy, some are deep cuts. More packs are coming.
 
 ## How to play
 
