@@ -34,7 +34,9 @@ Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folde
 - [ ] Closing the map before locking in brings the window back on the same picture (no points).
 
 ## Reveal and result
-- [ ] Pins sit on top of everything on the map: mountains, explored areas, town icons never cover them.
+- [ ] Pins and the gold line sit on top of everything on the map, quest markers included.
+- [ ] Very close guesses: the line still shows over the pins, with a label "spot on · N yards" (or "N yards" further away).
+- [ ] The hint box above the buttons is readable (dark box, gold edge): what to do while guessing; after locking in, the distance and both coordinates.
 - [ ] **Lock in guess**, right zone: the zone map with your red pin, the green true spot and a gold line between them.
 - [ ] Right continent, wrong zone: the continent map with both pins and the line.
 - [ ] Wrong continent: the world map with both pins and the line.

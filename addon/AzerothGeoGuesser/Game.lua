@@ -734,6 +734,18 @@ end
 -- The pins get their own layer above everything the map draws. Terrain, explored areas and town
 -- markers are frames above the map's own textures, and they covered the first version's pins.
 -- The layer never takes the mouse, so clicks still reach the map.
+-- A higher frame level alone wasn't enough: quest markers still covered the pins (owner's
+-- screenshots, 2026-12-19). So the layer also sits one strata above the map (but below our buttons).
+local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
+local function StrataAbove(strata)
+    for i, name in ipairs(STRATA) do
+        if name == strata then
+            return STRATA[math.min(i + 1, 6)]
+        end
+    end
+    return "DIALOG"
+end
+
 local function Layer()
     local child = Child()
     if not layer then
@@ -741,19 +753,42 @@ local function Layer()
         layer:SetAllPoints(child)
         layer:EnableMouse(false)
     end
+    layer:SetFrameStrata(StrataAbove(WorldMapFrame:GetFrameStrata()))
     layer:SetFrameLevel(math.min(child:GetFrameLevel() + 1500, 9000))
     return layer
 end
 
 local function Pin(key, r, g, b)
     if not pins[key] then
-        local edge = Layer():CreateTexture(nil, "OVERLAY", nil, 6)
+        local edge = Layer():CreateTexture(nil, "ARTWORK", nil, 1)
         edge:SetColorTexture(0, 0, 0, 1)
-        local fill = Layer():CreateTexture(nil, "OVERLAY", nil, 7)
+        local fill = Layer():CreateTexture(nil, "ARTWORK", nil, 2)
         fill:SetColorTexture(r, g, b, 1)
         pins[key] = { edge = edge, fill = fill }
     end
     return pins[key]
+end
+
+-- The line from your pin to the true spot: gold on a dark outline, drawn over the pins so it
+-- shows even when they nearly touch. A label in the middle gives the distance.
+local lines, label
+local function Lines()
+    if lines == nil then
+        lines = false
+        if Layer().CreateLine then
+            local ok1, shadow = pcall(Layer().CreateLine, Layer(), nil, "OVERLAY", nil, 1)
+            local ok2, gold = pcall(Layer().CreateLine, Layer(), nil, "OVERLAY", nil, 2)
+            if ok1 and ok2 then
+                shadow:SetColorTexture(0, 0, 0, 0.9)
+                gold:SetColorTexture(1, 0.85, 0.25, 1)
+                lines = { shadow, gold }
+            end
+        end
+        label = Layer():CreateFontString(nil, "OVERLAY")
+        label:SetShadowColor(0, 0, 0, 1)
+        label:SetShadowOffset(1, -1)
+    end
+    return lines, label
 end
 
 -- Where a point on one map falls on another map (0 to 1 across), or nil if that map doesn't show it.
@@ -799,8 +834,9 @@ local function PlacePin(key, r, g, b, x, y)
     local child = Child()
     local p = Pin(key, r, g, b)
     local scale = child:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local big = key == "truth"
     for i, t in ipairs({ p.edge, p.fill }) do
-        local size = (i == 1 and 16 or 11) / scale
+        local size = (i == 1 and (big and 16 or 14) or (big and 11 or 9)) / scale
         t:SetSize(size, size)
         t:ClearAllPoints()
         t:SetPoint("CENTER", child, "TOPLEFT", x * child:GetWidth(), -y * child:GetHeight())
@@ -814,8 +850,12 @@ local function HidePins()
         p.edge:Hide()
         p.fill:Hide()
     end
-    if line then
-        line:Hide()
+    if lines then
+        lines[1]:Hide()
+        lines[2]:Hide()
+    end
+    if label then
+        label:Hide()
     end
 end
 
@@ -853,19 +893,24 @@ local function DrawPins()
         zoomButton:SetShown(revealMap ~= pic.map or current ~= pic.map)
     end
     if gx and tx then
-        if not line and Layer().CreateLine then
-            local ok, l = pcall(Layer().CreateLine, Layer(), nil, "OVERLAY", nil, 5)
-            if ok then
-                line = l
-                line:SetColorTexture(1, 0.85, 0.3, 0.9)
+        local ls, lb = Lines()
+        local scale = Child():GetEffectiveScale() / UIParent:GetEffectiveScale()
+        if ls then
+            for i, l in ipairs(ls) do
+                l:SetThickness((i == 1 and 6 or 3) / scale)
+                l:SetStartPoint("TOPLEFT", Child(), gx, gy)
+                l:SetEndPoint("TOPLEFT", Child(), tx, ty)
+                l:Show()
             end
         end
-        if line then
-            local scale = Child():GetEffectiveScale() / UIParent:GetEffectiveScale()
-            line:SetThickness(3 / scale)
-            line:SetStartPoint("TOPLEFT", Child(), gx, gy)
-            line:SetEndPoint("TOPLEFT", Child(), tx, ty)
-            line:Show()
+        local r = state.results[state.index]
+        if r and r.yards then
+            lb:SetFont(Theme.fontFiles.text, 14 / scale, "OUTLINE")
+            lb:SetText(r.rightZone and r.yards <= GRACE_YARDS and string.format("spot on · %d yards", r.yards)
+                or string.format("%s yards", Commas(r.yards)))
+            lb:ClearAllPoints()
+            lb:SetPoint("BOTTOM", Child(), "TOPLEFT", (gx + tx) / 2, math.max(gy, ty) + 12 / scale)
+            lb:Show()
         end
     end
     if lockButton and state.phase == "guessing" then
@@ -1023,10 +1068,29 @@ local function HookMap()
         end
     end)
 
-    hint = WorldMapFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    hint:SetPoint("BOTTOM", lockButton, "TOP", 0, 10)
-    hint:SetShadowColor(0, 0, 0, 1)
-    hint:SetShadowOffset(1, -1)
+    -- The hint and coordinates, in a dark box above the buttons. As plain text on the map it was
+    -- drawn under the map itself and never seen.
+    hint = CreateFrame("Frame", nil, WorldMapFrame)
+    hint:SetFrameStrata("FULLSCREEN_DIALOG")
+    hint:SetPoint("BOTTOM", lockButton, "TOP", 0, 8)
+    local box = hint:CreateTexture(nil, "BACKGROUND")
+    box:SetAllPoints()
+    box:SetColorTexture(0.05, 0.03, 0.01, 0.88)
+    local rim = hint:CreateTexture(nil, "BORDER")
+    rim:SetPoint("TOPLEFT", -1, 1)
+    rim:SetPoint("BOTTOMRIGHT", 1, -1)
+    rim:SetColorTexture(c[1], c[2], c[3], 0.9)
+    box:SetDrawLayer("BORDER", 1)
+    hint.text = hint:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    hint.text:SetPoint("CENTER")
+    hint.text:SetFont(Theme.fontFiles.text, 14, "")
+    hint.text:SetShadowColor(0, 0, 0, 1)
+    hint.text:SetShadowOffset(1, -1)
+    hint.SetText = function(self, text)
+        self.text:SetText(text)
+        self:SetSize(self.text:GetStringWidth() + 28, self.text:GetStringHeight() + 14)
+    end
+    hint:Hide()
     hooked = true
     return true
 end
