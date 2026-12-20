@@ -1,7 +1,8 @@
--- AzerothGeoGuesser: takes clean pictures of Azeroth and records exactly where each was taken.
--- The owner's tool for building the picture library of the guessing game.
+-- AzerothGeoGuesser: a picture guessing game (Game.lua), plus the tool that takes the pictures:
+-- clean shots of Azeroth with exactly where each was taken (this file).
 --
---   /agg        status and help
+--   /agg        open the game
+--   /agg help   picture-taking status and help
 --   /agg snap   take a picture (also a keybind: Key Bindings > AddOns > AzerothGeoGuesser)
 --   /agg undo   drop the last picture from the library
 --   /agg remove N  drop picture #N (numbers from /agg list)
@@ -408,7 +409,9 @@ end
 SLASH_AZEROTHGEOGUESSER1 = "/agg"
 SlashCmdList.AZEROTHGEOGUESSER = function(msg)
     msg = strtrim(msg or ""):lower()
-    if msg == "snap" or msg == "shot" then
+    if msg == "" or msg == "play" then
+        AzerothGeoGuesser_Toggle()
+    elseif msg == "snap" or msg == "shot" then
         AzerothGeoGuesser_Snap()
     elseif msg == "undo" then
         Undo()
@@ -417,7 +420,7 @@ SlashCmdList.AZEROTHGEOGUESSER = function(msg)
     elseif msg:match("^remove %d+$") then
         Remove(tonumber(msg:match("%d+")))
     else
-        Say(string.format("%d pictures taken. /agg snap takes one (or set a key: Key Bindings > AddOns > AzerothGeoGuesser). "
+        Say(string.format("/agg opens the game. Taking pictures: %d taken. /agg snap takes one (or set a key: Key Bindings > AddOns > AzerothGeoGuesser). "
             .. "/agg undo drops the last one, /agg remove <number> any one. /agg list shows recent ones.", Kept()))
     end
 end

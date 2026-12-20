@@ -19,6 +19,10 @@ $files = @("$Addon.toc") + ($lines | Where-Object { $_ -and $_ -notmatch '^\s*#'
 foreach ($f in $files) {
     if (-not (Test-Path (Join-Path $src $f))) { throw "$Addon.toc lists $f, which doesn't exist" }
 }
+# Pictures and other art the code loads by path (e.g. AzerothGeoGuesser's Pictures folder).
+# Bindings.xml is loaded by the game without being listed in the .toc.
+if (Test-Path (Join-Path $src 'Bindings.xml')) { $files += 'Bindings.xml' }
+$files += @(Get-ChildItem $src -Recurse -File -Include *.jpg, *.png, *.tga, *.blp | ForEach-Object { $_.FullName.Substring($src.Length + 1) })
 
 $dist = Join-Path $repo 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null

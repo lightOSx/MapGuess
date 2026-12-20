@@ -1,0 +1,36 @@
+# AzerothGeoGuesser 0.2.0: the guessing game (QA)
+
+Setup: **full game restart** (new files: Game.lua, Theme.lua, the Pictures folder). Before each test session after changes: `cd tools/luacheck && node check.js ../../addon/*/*.lua ../../addon/AzerothGeoGuesser/Pictures/*.lua`.
+
+## Start
+- [ ] `/agg` opens the window: parchment, gold title, "How to play", the picture count, **Start a round**.
+- [ ] `/agg` again (or Esc) closes it. `/agg help` still shows the picture-taking help; `/agg snap` still takes a picture.
+- [ ] The window can be dragged and fits on the screen.
+
+## A picture
+- [ ] **Start a round** shows a picture, "Picture 1 of 5", "Round score: 0".
+- [ ] Clicking the picture shows it big; a click or Esc closes it.
+
+## Guessing on the map
+- [ ] **Make your guess**: the window hides, the world map opens on the whole world (not your zone), with the picture small in the bottom left and a disabled **Lock in guess**.
+- [ ] Clicking the continent and zone just zooms (no pin). A click on a continent map says to zoom into a zone.
+- [ ] On a zone map a click places a red pin; another click moves it; **Lock in guess** turns on.
+- [ ] Changing to another map hides the pin; coming back shows it.
+- [ ] Clicking the small picture shows it big.
+- [ ] Closing the map before locking in brings the window back on the same picture (no points).
+
+## Reveal and result
+- [ ] **Lock in guess**: the map jumps to the true zone with a green pin (and your red pin plus a gold line if you picked that zone); the button says **See result**.
+- [ ] **See result** (or closing the map): the window shows the picture with "+N points", "It was <zone>, <continent> (<subzone>)" and how far your pin was.
+- [ ] Right zone within about 40 yards says "spot on" and scores 1,000.
+- [ ] Wrong zone says what you guessed; wrong continent scores 0.
+
+## Round end
+- [ ] After picture 5, **See your total**: five lines, the total out of 5,000, your best, "New personal best!" the first time.
+- [ ] **Play again** starts a new round with pictures you haven't seen yet (until you've seen them all).
+- [ ] After `/reload`, `/agg` shows rounds played and best.
+
+## Odd moments
+- [ ] Combat while the window is open: it hides with a chat note; `/agg` after combat continues the round.
+- [ ] Normal world map use (M) outside the game: no pins, no buttons, no picture.
+- [ ] The picture collector still files new `/agg snap` pictures after a round has been played (the game's data sits in the same saved file).

@@ -81,6 +81,23 @@ AzerothGeoGuesserDB = {
     private List<GeoShot> Shots(params string[] shots) => GeoGuesserFiles.ReadShots(GeoFile(shots));
 
     [TestMethod]
+    public void IgnoresTheGamesOwnSavedData()
+    {
+        // Since 0.2.0 the same file also holds the game's rounds and seen pictures.
+        var file = GeoFile(Shot(1, "121826_200608")).Replace("[\"schema\"] = 1,", """
+            ["schema"] = 1,
+            ["game"] = {
+            ["seen"] = { ["1797699551"] = 1797800000, ["1797699583"] = 1797800100, },
+            ["rounds"] = { { ["t"] = 1797800200, ["total"] = 3120, ["pictures"] = 5, }, },
+            ["best"] = 3120, ["played"] = 1,
+            },
+            """);
+        var shots = GeoGuesserFiles.ReadShots(file);
+        Assert.HasCount(1, shots);
+        Assert.AreEqual("AldricStormheart-1797642368-1", shots[0].Id);
+    }
+
+    [TestMethod]
     public void ReadsShotsWithTheirLocation()
     {
         var shots = Shots(Shot(1, "121826_200608"), Shot(2, "121826_200700", removed: true));

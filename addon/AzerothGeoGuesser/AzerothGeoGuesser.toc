@@ -1,8 +1,12 @@
 ## Interface: 16001
 ## Title: AzerothGeoGuesser
-## Notes: Take clean pictures of Azeroth with their exact location, for the picture guessing game.
+## Notes: Where in Azeroth was this taken? A picture guessing game: see a spot, pin it on the world map, score by how close you are. /agg
 ## Author: lightosx
-## Version: 0.1.0
+## Version: 0.2.0
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
 ## SavedVariables: AzerothGeoGuesserDB
 
+Theme.lua
 AzerothGeoGuesser.lua
+Game.lua
+Pictures\Pack1.lua
