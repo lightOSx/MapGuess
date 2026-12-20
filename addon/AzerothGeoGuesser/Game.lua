@@ -10,14 +10,14 @@
 local _, ns = ...
 local Theme = ns.Theme
 
-local ROUND_SIZE = 5
+local HOURLY_SIZE = 10         -- pictures in each hour's set
+local HOURS_KEPT = 72          -- hours of hourly results kept in the saved file
 local POINTS_CONTINENT = 200
 local POINTS_ZONE = 300
 local POINTS_CLOSE = 500       -- in full within the grace bubble
 local GRACE_YARDS = 40
 local ZERO_AT_YARDS = 1000     -- closeness points fall to 0 this far from the true spot
 local MAX_POINTS = POINTS_CONTINENT + POINTS_ZONE + POINTS_CLOSE
-local HISTORY = 30             -- rounds kept in the saved history
 
 local WORLD_MAP = 947          -- Azeroth: where every guess starts, so your own zone gives nothing away
 local ZONE_TYPE = (Enum and Enum.UIMapType and Enum.UIMapType.Zone) or 3
@@ -66,6 +66,7 @@ function AzerothGeoGuesser_AddPack(pack)
     end
 end
 
+local pruned = false
 local function Data()
     AzerothGeoGuesserDB = AzerothGeoGuesserDB or {}
     local g = AzerothGeoGuesserDB.game
@@ -74,9 +75,25 @@ local function Data()
         AzerothGeoGuesserDB.game = g
     end
     g.seen = g.seen or {}
-    g.rounds = g.rounds or {}
-    g.best = g.best or 0
-    g.played = g.played or 0
+    g.hourly = g.hourly or {}
+    g.bestHour = g.bestHour or 0
+    g.hoursPlayed = g.hoursPlayed or 0
+    g.free = g.free or {}
+    g.free.played = g.free.played or 0
+    g.free.points = g.free.points or 0
+    g.free.rightZones = g.free.rightZones or 0
+    -- 0.2.0 test builds kept 5-picture rounds here; not used any more.
+    g.rounds, g.best, g.played = nil, nil, nil
+    if not pruned then
+        -- Only the last few days of hourly results are kept.
+        local oldest = math.floor(((GetServerTime and GetServerTime()) or time()) / 3600) - HOURS_KEPT
+        for key in pairs(g.hourly) do
+            if (tonumber(key) or 0) < oldest then
+                g.hourly[key] = nil
+            end
+        end
+        pruned = true
+    end
     return g
 end
 
@@ -148,47 +165,214 @@ function ns.Score(pic, guess)
     return r
 end
 
+local Refresh, OpenGuessMap, ShowBig, Skip
+
 ---------------------------------------------------------------------------
--- Rounds
+-- Modes (owner decision, 2026-12-19)
+--   Hourly challenge: the same 10 pictures for everyone in the same clock hour, one scored try
+--     each hour; a skip scores 0. Progress is saved as you go, so closing or /reload resumes it.
+--     (A leaderboard for each hour comes later.)
+--   Free roam: picture after picture, points for each, no total; a skip just brings another.
 ---------------------------------------------------------------------------
 
-local state = { phase = "start" }   -- start, picture, guessing, reveal, result, summary
+local state = { phase = "start" }   -- phases: start, picture, guessing, reveal, result, summary
 
-local function Shuffle(list)
-    for i = #list, 2, -1 do
-        local j = math.random(i)
-        list[i], list[j] = list[j], list[i]
-    end
-    return list
+local function Now()
+    return (GetServerTime and GetServerTime()) or time()   -- the server's clock, the same for everyone
 end
 
--- Pictures you haven't seen come first; after that the ones seen longest ago.
-local function PickRound()
+local function HourNow()
+    return math.floor(Now() / 3600)
+end
+
+local function HourLabel(hour)
+    return date("%H:00", hour * 3600)
+end
+
+local function MinutesLeft()
+    return math.ceil((3600 - Now() % 3600) / 60)
+end
+
+-- This hour's set: a shuffle of all pictures (in id order) seeded by the hour number, so every
+-- player's addon picks the same 10 with no internet. Park-Miller random numbers: exact in Lua's doubles.
+local function HourlySet(hour)
+    local pool = {}
+    for _, p in ipairs(ns.pictures) do
+        pool[#pool + 1] = p
+    end
+    table.sort(pool, function(a, b) return a.id < b.id end)
+    local seed = (hour * 2654435761 + #pool) % 2147483647
+    if seed <= 0 then
+        seed = 1
+    end
+    local function Roll(n)
+        seed = (seed * 48271) % 2147483647
+        return seed % n + 1
+    end
+    for i = #pool, 2, -1 do
+        local j = Roll(i)
+        pool[i], pool[j] = pool[j], pool[i]
+    end
+    local set = {}
+    for i = 1, math.min(HOURLY_SIZE, #pool) do
+        set[i] = pool[i]
+    end
+    return set
+end
+
+local function HourRecord(hour)
+    local g = Data()
+    local key = tostring(hour)
+    g.hourly[key] = g.hourly[key] or { results = {}, total = 0 }
+    return g.hourly[key]
+end
+
+-- Free roam: a picture you haven't seen, else one of those seen longest ago; never the same twice running.
+local function PickFree(exclude)
     local g = Data()
     local fresh, old = {}, {}
     for _, p in ipairs(ns.pictures) do
-        if g.seen[p.id] then
-            old[#old + 1] = p
-        else
-            fresh[#fresh + 1] = p
-        end
-    end
-    Shuffle(fresh)
-    table.sort(old, function(a, b) return g.seen[a.id] < g.seen[b.id] end)
-    local round = {}
-    for _, list in ipairs({ fresh, old }) do
-        for _, p in ipairs(list) do
-            if #round >= ROUND_SIZE then
-                break
+        if p ~= exclude then
+            if g.seen[p.id] then
+                old[#old + 1] = p
+            else
+                fresh[#fresh + 1] = p
             end
-            round[#round + 1] = p
         end
     end
-    return Shuffle(round)
+    if #fresh > 0 then
+        return fresh[math.random(#fresh)]
+    end
+    if #old == 0 then
+        return exclude
+    end
+    table.sort(old, function(a, b) return g.seen[a.id] < g.seen[b.id] end)
+    return old[math.random(math.max(1, math.floor(#old / 3)))]
 end
 
 local function Current()
     return state.round and state.round[state.index]
+end
+
+local function MarkSeen()
+    local pic = Current()
+    if pic then
+        Data().seen[pic.id] = time()
+    end
+end
+
+-- Keeps a scored (or skipped) picture: in the hour's saved record, or in free roam's totals.
+local function Record(r)
+    state.results[state.index] = r
+    state.total = state.total + r.points
+    local g = Data()
+    if state.mode == "hourly" then
+        local rec = HourRecord(state.hour)
+        rec.results[state.index] = {
+            id = r.pic.id, points = r.points, skipped = r.skipped or nil,
+            rightZone = r.rightZone or nil, yards = r.yards and math.floor(r.yards + 0.5),
+        }
+        rec.total = state.total
+        if state.index >= #state.round then
+            rec.done = true
+            g.hoursPlayed = g.hoursPlayed + 1
+            state.newBest = state.total > g.bestHour
+            if state.newBest then
+                g.bestHour = state.total
+            end
+        end
+    elseif not r.skipped then
+        g.free.played = g.free.played + 1
+        g.free.points = g.free.points + r.points
+        if r.rightZone then
+            g.free.rightZones = g.free.rightZones + 1
+        end
+    end
+end
+
+local function StartHourly()
+    local hour = HourNow()
+    local rec = HourRecord(hour)
+    local set
+    if rec.ids then
+        -- Already started this hour: the same pictures, even if a pack changed since.
+        set = {}
+        for _, id in ipairs(rec.ids) do
+            if byId[id] then
+                set[#set + 1] = byId[id]
+            end
+        end
+    else
+        set = HourlySet(hour)
+        rec.ids = {}
+        for i, p in ipairs(set) do
+            rec.ids[i] = p.id
+        end
+    end
+    if #set == 0 then
+        return
+    end
+    state = { mode = "hourly", hour = hour, round = set, results = {}, total = rec.total or 0 }
+    for i, s in ipairs(rec.results) do
+        state.results[i] = { pic = byId[s.id], points = s.points, skipped = s.skipped, rightZone = s.rightZone, yards = s.yards }
+    end
+    state.index = #rec.results + 1
+    if rec.done or state.index > #set then
+        state.index = #set
+        state.phase = "summary"
+    else
+        state.phase = "picture"
+        MarkSeen()
+    end
+    Refresh()
+end
+
+local function StartFree()
+    local pic = PickFree(nil)
+    if not pic then
+        return
+    end
+    state = { mode = "free", phase = "picture", round = { pic }, index = 1, results = {}, total = 0 }
+    MarkSeen()
+    Refresh()
+end
+
+local function NextPicture()
+    if state.mode == "free" then
+        state.round = { PickFree(Current()) }
+        state.results = {}
+        state.index = 1
+        state.phase = "picture"
+        MarkSeen()
+    elseif state.index < #state.round then
+        state.index = state.index + 1
+        state.phase = "picture"
+        MarkSeen()
+    else
+        state.phase = "summary"
+    end
+    Refresh()
+end
+
+-- Hourly: 0 points and on to the next (where it was shows in the hour's results).
+-- Free roam: simply another picture.
+function Skip()
+    local pic = Current()
+    if state.phase ~= "picture" or not pic then
+        return
+    end
+    if state.mode == "hourly" then
+        Record({ pic = pic, points = 0, skipped = true })
+    end
+    NextPicture()
+end
+
+local function ToMenu()
+    if state.phase == "guessing" or state.phase == "reveal" then
+        return
+    end
+    state = { phase = "start" }
+    Refresh()
 end
 
 ---------------------------------------------------------------------------
@@ -196,7 +380,6 @@ end
 ---------------------------------------------------------------------------
 
 local win, ui = nil, {}
-local Refresh, StartRound, OpenGuessMap, ShowBig, Skip
 
 local function Button(parent, text, width, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -234,6 +417,9 @@ local function Build()
     tagline:SetText("Where in Azeroth was this taken?")
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -8, -8)
+    ui.menu = Button(win, "Menu", 90, ToMenu)
+    ui.menu:SetHeight(24)
+    ui.menu:SetPoint("RIGHT", close, "LEFT", -6, 0)
 
     -- The picture, in a gold frame. Click it to see it bigger.
     local frame = Theme.Card(win, PIC_W + 4, PIC_H + 4)
@@ -250,16 +436,16 @@ local function Build()
     end)
     ui.pictureHit = hit
 
-    -- Over the picture when there isn't one to show: the start and round-total screens.
+    -- Over the picture when there isn't one to show: the menu and the hour's results.
     ui.cover = CreateFrame("Frame", nil, frame)
     ui.cover:SetAllPoints()
     ui.coverTitle = Theme.Text(ui.cover, "heading")
-    ui.coverTitle:SetPoint("TOPLEFT", 28, -26)
+    ui.coverTitle:SetPoint("TOPLEFT", 28, -24)
     ui.coverText = Theme.Text(ui.cover, "body")
-    ui.coverText:SetPoint("TOPLEFT", ui.coverTitle, "BOTTOMLEFT", 0, -14)
+    ui.coverText:SetPoint("TOPLEFT", ui.coverTitle, "BOTTOMLEFT", 0, -12)
     ui.coverText:SetWidth(PIC_W - 56)
     ui.coverText:SetJustifyV("TOP")
-    ui.coverText:SetSpacing(5)
+    ui.coverText:SetSpacing(4)
 
     -- The bar under the picture.
     local bar = Theme.Card(win, PIC_W + 4, BAR_H)
@@ -284,21 +470,27 @@ local function Build()
     ui.action:SetPoint("TOPRIGHT", -16, -24)
     ui.action:SetHeight(40)
     ui.action:GetFontString():SetFont(Theme.fontFiles.text, 15, "")
-    -- Skip: 0 points, still one of the round's pictures, so best scores stay fair.
-    ui.skip = Button(bar, "Skip this one", 190, function() Skip() end)
-    ui.skip:SetPoint("TOP", ui.action, "BOTTOM", 0, -10)
-    ui.skip:SetHeight(26)
-    ui.skip:Hide()
+    ui.second = Button(bar, "", 190, function()
+        if ui.onSecond then
+            ui.onSecond()
+        end
+    end)
+    ui.second:SetPoint("TOP", ui.action, "BOTTOM", 0, -10)
+    ui.second:SetHeight(26)
 
     win:SetScript("OnShow", function() Refresh() end)
     win:Hide()
 end
 
-local function SetAction(text, fn)
+-- The two buttons on the right of the bar: a big one, and an optional smaller one under it.
+local function SetButtons(text, fn, secondText, secondFn)
     ui.action:SetText(text)
     ui.onAction = fn
-    ui.action:Show()
-    ui.skip:Hide()
+    ui.action:SetShown(text ~= nil)
+    ui.action:SetEnabled(fn ~= nil)
+    ui.second:SetText(secondText or "")
+    ui.onSecond = secondFn
+    ui.second:SetShown(secondText ~= nil)
 end
 
 local function Cover(titleText, bodyText)
@@ -355,44 +547,90 @@ local function ResultLines(r)
         guessed .. "Your pin was " .. where .. "."
 end
 
+local function FreeStats()
+    local f = Data().free
+    if f.played == 0 then
+        return "Free roam: no pressure, just pictures."
+    end
+    return string.format("Free roam: %d pictures  ·  average %s points  ·  %d right zones",
+        f.played, Commas(f.points / f.played), f.rightZones)
+end
+
+local function HourlyStatus()
+    local g = Data()
+    local rec = g.hourly[tostring(HourNow())]
+    local left = string.format("%d min left this hour", MinutesLeft())
+    if rec and rec.done then
+        return string.format("This hour: %s of %s  ·  next set in %d min", Commas(rec.total), Commas(MAX_POINTS * HOURLY_SIZE), MinutesLeft())
+    elseif rec and #rec.results > 0 then
+        return string.format("This hour: %d of %d done, %s so far  ·  %s", #rec.results, #(rec.ids or {}), Commas(rec.total), left)
+    end
+    return string.format("A new set of %d every hour  ·  %s", HOURLY_SIZE, left)
+end
+
+local function HourLines()
+    local lines = {}
+    for i, r in ipairs(state.results) do
+        local zone = r.pic and string.format("%s, %s", r.pic.zone, r.pic.continentName) or "a picture no longer installed"
+        if r.skipped then
+            local at = r.pic and string.format(" (%.1f, %.1f)", r.pic.x * 100, r.pic.y * 100) or ""
+            lines[#lines + 1] = string.format("%d.  Skipped  ·  it was %s%s", i, zone, at)
+        else
+            lines[#lines + 1] = string.format("%d.  %s  ·  %s points%s", i, zone, Commas(r.points),
+                r.rightZone and r.yards and r.yards <= GRACE_YARDS and "  (spot on!)" or "")
+        end
+    end
+    return table.concat(lines, "\n")
+end
+
 function Refresh()
     if not win then
         return
     end
     local g = Data()
     local count = #ns.pictures
-    ui.line3:SetText("")
-    ui.line4:SetText("")
+    ui.menu:SetShown(state.phase ~= "start")
+    for _, l in ipairs({ ui.line1, ui.line2, ui.line3, ui.line4 }) do
+        l:SetText("")
+    end
     if count == 0 then
         Cover("No pictures installed", "AzerothGeoGuesser found no picture packs. Reinstall the addon from CurseForge.")
-        ui.line1:SetText("")
-        ui.line2:SetText("")
-        ui.action:Hide()
+        SetButtons(nil)
         return
     end
 
     if state.phase == "start" then
         Cover("How to play",
-            "You'll see 5 pictures from around Azeroth. For each one, click |cffffd100Make your guess|r, zoom the world map "
-            .. "into the zone you think it is, click the spot, and lock it in.\n\n"
-            .. string.format("Up to %s points a picture: %s for the right continent, %s more for the right zone, "
-                .. "and up to %s for how close you are. Within %d yards counts as spot on.\n\n",
+            string.format("|cffffd100Hourly challenge|r: everyone playing this hour gets the same %d pictures. "
+                .. "One try each hour; a skip scores 0. Up to %s points.\n\n", HOURLY_SIZE, Commas(MAX_POINTS * HOURLY_SIZE))
+            .. "|cffffd100Free roam|r: picture after picture, points for each, skip any you like.\n\n"
+            .. "For each picture, click Make your guess, zoom the world map into the zone you think it is, click the "
+            .. string.format("spot and lock it in. Up to %s points a picture: %s for the right continent, %s more for "
+                .. "the right zone, and up to %s for how close you are (within %d yards is spot on).\n\n",
                 Commas(MAX_POINTS), POINTS_CONTINENT, POINTS_ZONE, POINTS_CLOSE, GRACE_YARDS)
-            .. "Stumped? Skip it for 0 points; the round total shows where it was.\n\n"
-            .. "Click a picture to see it bigger. Nothing needs travel: play in a queue, on a flight, at the auction house.")
+            .. "Click a picture to see it bigger. Play anywhere: in a queue, on a flight, at the auction house.")
         ui.line1:SetText(string.format("%d pictures to discover", count))
-        ui.line2:SetText(g.played > 0
-            and string.format("Rounds played: %d  ·  Best: %s of %s", g.played, Commas(g.best), Commas(MAX_POINTS * ROUND_SIZE))
-            or "Your first round awaits.")
-        SetAction("Start a round", StartRound)
+        ui.line2:SetText(HourlyStatus())
+        ui.line3:SetText(g.hoursPlayed > 0
+            and string.format("Hours played: %d  ·  Best hour: %s", g.hoursPlayed, Commas(g.bestHour)) or "")
+        ui.line4:SetText(g.free.played > 0 and FreeStats() or "")
+        local rec = g.hourly[tostring(HourNow())]
+        local hourly = rec and rec.done and "This hour's results" or (rec and #rec.results > 0 and "Continue this hour" or "Hourly challenge")
+        SetButtons(hourly, StartHourly, "Free roam", StartFree)
     elseif state.phase == "picture" then
         local pic = Current()
         ShowPicture(pic)
-        ui.line1:SetText(string.format("Picture %d of %d", state.index, #state.round))
-        ui.line2:SetText(string.format("Round score: %s", Commas(state.total)))
-        ui.line3:SetText("Where was this taken? Click the picture to see it bigger.")
-        SetAction("Make your guess", OpenGuessMap)
-        ui.skip:Show()
+        if state.mode == "hourly" then
+            ui.line1:SetText(string.format("Hourly challenge  ·  Picture %d of %d", state.index, #state.round))
+            ui.line2:SetText(string.format("Score this hour: %s", Commas(state.total)))
+            ui.line3:SetText(state.hour == HourNow() and string.format("%d min left this hour", MinutesLeft())
+                or string.format("Finish your set: it counts for the %s hour.", HourLabel(state.hour)))
+        else
+            ui.line1:SetText("Free roam")
+            ui.line2:SetText(FreeStats())
+            ui.line3:SetText("Where was this taken? Click the picture to see it bigger.")
+        end
+        SetButtons("Make your guess", OpenGuessMap, "Skip this one", Skip)
     elseif state.phase == "result" then
         local r = state.results[state.index]
         ShowPicture(r.pic)
@@ -401,78 +639,21 @@ function Refresh()
         ui.line2:SetText(b)
         ui.line3:SetText(c)
         ui.line4:SetText(CoordsLine(r))
-        if state.index < #state.round then
-            SetAction("Next picture", function()
-                state.index = state.index + 1
-                state.phase = "picture"
-                Data().seen[Current().id] = time()
-                Refresh()
-            end)
+        if state.mode == "hourly" and state.index >= #state.round then
+            SetButtons("See this hour", NextPicture)
         else
-            SetAction("See your total", function()
-                state.phase = "summary"
-                Refresh()
-            end)
+            SetButtons("Next picture", NextPicture)
         end
     elseif state.phase == "summary" then
-        local lines = {}
-        for i, r in ipairs(state.results) do
-            if r.skipped then
-                lines[#lines + 1] = string.format("%d.  Skipped  ·  it was %s, %s (%.1f, %.1f)", i, r.pic.zone,
-                    r.pic.continentName, r.pic.x * 100, r.pic.y * 100)
-            else
-                lines[#lines + 1] = string.format("%d.  %s, %s  ·  %s points%s", i, r.pic.zone, r.pic.continentName,
-                Commas(r.points), r.rightZone and r.yards and r.yards <= GRACE_YARDS and "  (spot on!)" or "")
-            end
-        end
-        local newBest = state.newBest and "  |cff66ff66New personal best!|r" or ""
-        Cover(string.format("Round total: %s of %s", Commas(state.total), Commas(MAX_POINTS * #state.round)),
-            table.concat(lines, "\n") .. "\n\n" .. string.format("Best: %s%s", Commas(g.best), newBest))
-        ui.line1:SetText("Round complete")
-        ui.line2:SetText(string.format("Rounds played: %d", g.played))
-        SetAction("Play again", StartRound)
+        local newBest = state.newBest and "  |cff66ff66New best hour!|r" or ""
+        Cover(string.format("The %s hour: %s of %s", HourLabel(state.hour), Commas(state.total),
+                Commas(MAX_POINTS * #state.round)),
+            HourLines() .. "\n\n" .. string.format("Best hour: %s%s", Commas(g.bestHour), newBest))
+        ui.line1:SetText("Hourly challenge complete")
+        ui.line2:SetText(string.format("A new set in %d min. Hours played: %d", MinutesLeft(), g.hoursPlayed))
+        ui.line3:SetText("The hourly leaderboard is coming in a later version.")
+        SetButtons("Free roam", StartFree, "Menu", ToMenu)
     end
-end
-
-function StartRound()
-    local round = PickRound()
-    if #round == 0 then
-        return
-    end
-    state = { phase = "picture", round = round, index = 1, results = {}, total = 0 }
-    Data().seen[Current().id] = time()
-    Refresh()
-end
-
-local function Finish()
-    local g = Data()
-    g.played = g.played + 1
-    state.newBest = state.total > g.best
-    if state.newBest then
-        g.best = state.total
-    end
-    table.insert(g.rounds, { t = time(), total = state.total, pictures = #state.round })
-    while #g.rounds > HISTORY do
-        table.remove(g.rounds, 1)
-    end
-end
-
--- Skip the picture on screen: 0 points, on to the next (or the round total after the last).
--- Where it was is listed in the round total.
-function Skip()
-    local pic = Current()
-    if state.phase ~= "picture" or not pic then
-        return
-    end
-    state.results[state.index] = { pic = pic, points = 0, skipped = true }
-    if state.index >= #state.round then
-        Finish()
-        state.phase = "summary"
-    else
-        state.index = state.index + 1
-        Data().seen[Current().id] = time()
-    end
-    Refresh()
 end
 
 ---------------------------------------------------------------------------
@@ -716,11 +897,7 @@ local function LockIn()
     end
     local r = ns.Score(pic, guess)
     r.pic, r.guess = pic, guess
-    state.results[state.index] = r
-    state.total = state.total + r.points
-    if state.index == #state.round then
-        Finish()
-    end
+    Record(r)
     state.phase = "reveal"
     lockButton:SetText("See result")
     lockButton:SetEnabled(true)
